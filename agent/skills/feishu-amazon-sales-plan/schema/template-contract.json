@@ -1,6 +1,6 @@
 {
-  "contract_version": "1.3",
-  "source": "用户最终确认并修订的 sales-plan-master-clean.xlsx；固定母版保存在GitHub，运行时从main下载",
+  "contract_version": "1.4",
+  "source": "固定母版由GitHub main维护，Codex全局Hook同步后从本地Skill安装目录读取",
   "target": "飞书原生电子表格",
   "fixed_sheet_order": [
     "销售计划",
@@ -54,8 +54,8 @@
       "charts",
       "dashboards"
     ],
-    "fetch_latest_github_main_each_run": true,
-    "no_local_skill_installation_required": true,
+    "fetch_latest_github_main_each_run": false,
+    "no_local_skill_installation_required": false,
     "no_user_master_upload_per_run": true,
     "stop_if_github_skill_or_template_unavailable": true,
     "sales_plan_actual_sales_in_monthly_review_only": true,
@@ -398,10 +398,10 @@
     "font_color": "#000000"
   },
   "formula_contract": {
-    "plan_month_sales": "ROUND(SKU规划总库存 * 工作台库存消化目标 * 当月月目标规划比例, 0)",
+    "plan_month_sales": "user-confirmed editable integer per SKU and month; initial suggestion may use ROUND(SKU规划总库存 * 工作台库存消化目标 * 当月月目标规划比例, 0)",
     "total_stock": "SUM(FBA可售, FBA待调仓, FBA实际在途, AWD可用, AWD标发在途)",
     "actual_variance": "实际销量 - 原计划月销量",
-    "weighted_average_price": "IFERROR(SUMPRODUCT(SKU月销量, SKU月售价) / SUM(SKU月销量), 0)",
+    "weighted_average_price": "IF(当月计划总量=0, blank, SUMPRODUCT(SKU月销量, SKU月售价) / 当月计划总量)",
     "sales_revenue": "SUMPRODUCT(SKU月销量, SKU月售价)",
     "ad_spend": "销售额 * 当月TACOS",
     "unit_profit": "售价 - 固定成本 - 售价*(佣金率+其他售价计提率+TACOS+仓储率) - 固定成本*退货率",
@@ -416,7 +416,7 @@
     "path": "agent/skills/feishu-amazon-sales-plan/template/sales-plan-master.xlsx",
     "raw_url": "https://raw.githubusercontent.com/Dora-lou/amazon-variation-merge-tool/main/agent/skills/feishu-amazon-sales-plan/template/sales-plan-master.xlsx",
     "branch": "main",
-    "fetch_each_run": true,
+    "fetch_each_run": false,
     "user_upload_each_run": false
   }
 }

@@ -73,6 +73,15 @@ def main():
                 allowed = ["销售比例", "日均", "月销量", "售价 USD"]
                 if width != 4 or headers != allowed:
                     errors.append(f"销售计划 month block {rng}: invalid width/header {headers!r}")
+                if width == 4:
+                    ratio_col, qty_col = rng.min_col, rng.min_col + 2
+                    for sku_row in range(14, 20):
+                        ratio = ws.cell(sku_row, ratio_col)
+                        qty = ws.cell(sku_row, qty_col)
+                        if qty.data_type == "f":
+                            errors.append(f"{ws.title}!{qty.coordinate}: SKU month sales must be an editable input")
+                        if ratio.data_type != "f":
+                            errors.append(f"{ws.title}!{ratio.coordinate}: SKU sales share must be a formula")
                 for row in range(1, 13):
                     expected_merge = f"{ws.cell(row,rng.min_col).coordinate}:{ws.cell(row,rng.max_col).coordinate}"
                     if expected_merge not in {str(x) for x in ws.merged_cells.ranges}:
@@ -149,6 +158,8 @@ def main():
             ("利润测算", "A3", "D9EAF7"),
             ("竞对分析", "A3", "D9EAF7"),
             ("月度复盘与补量折扣", "A6", "D9EAF7"),
+            ("销售计划", "G14", "EAF3FB"),
+            ("销售计划", "E14", "E2F0D9"),
         ]
         for sheet, cell, expected in checks:
             if sheet in wb.sheetnames:
