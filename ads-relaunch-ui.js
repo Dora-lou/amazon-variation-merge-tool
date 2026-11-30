@@ -354,7 +354,17 @@
     selected.forEach(field => {
       let path = globalPaths[field];
       if (field === 'matchTypes') path = ['global_settings', 'match_types'];
-      if (profilePaths[field]) path = ['product_profiles', task.asin, ...profilePaths[field]];
+      let profileAsin = '';
+      let profileField = '';
+      if (field.startsWith('profile:')) {
+        const parts = field.split(':');
+        profileAsin = String(parts[1] || '').toUpperCase();
+        profileField = parts.slice(2).join(':');
+        if (profileAsin !== task.asin) return;
+        if (profilePaths[profileField]) path = ['product_profiles', profileAsin, ...profilePaths[profileField]];
+      } else if (profilePaths[field]) {
+        path = ['product_profiles', task.asin, ...profilePaths[field]];
+      }
       if (path) writePath(result, path, readPath(config, path));
     });
     return result;
@@ -558,6 +568,12 @@
     event.target.value = '';
   });
 
+  const profileFieldIds = new Set([
+    'productName', 'productShortName', 'productBudgetExact', 'productBudgetPhraseBroad',
+    'productBudgetPhrase', 'productBudgetBroad', 'productBudgetAll', 'exactMin', 'exactMax',
+    'phraseMin', 'phraseMax', 'broadMin', 'broadMax', 'profileExcludedCampaigns',
+    'profileNegativeKeywords', 'profileNegativeAsins', 'targetAcos'
+  ]);
   const configFieldIds = [
     'reportDays', 'duplicateDays', 'executionInterval', 'campaignLimit', 'campaignStructure',
     'biddingStrategy', 'exactCoeff', 'phraseCoeff', 'broadCoeff', 'minBid', 'maxBid',
@@ -573,8 +589,13 @@
   configFieldIds.forEach(id => {
     const node = $(id);
     if (!node) return;
-    node.addEventListener('input', () => { configDirty = true; pendingOverrideFields.add(id); });
-    node.addEventListener('change', () => { configDirty = true; pendingOverrideFields.add(id); });
+    const markField = () => {
+      configDirty = true;
+      const asin = value('asin').toUpperCase();
+      pendingOverrideFields.add(profileFieldIds.has(id) ? 'profile:' + asin + ':' + id : id);
+    };
+    node.addEventListener('input', markField);
+    node.addEventListener('change', markField);
   });
   document.querySelectorAll('input[name="matchType"]').forEach(node => {
     node.addEventListener('change', () => { configDirty = true; pendingOverrideFields.add('matchTypes'); });
