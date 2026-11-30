@@ -43,7 +43,9 @@ description: 从领星广告搜索词报告中，为指定 Amazon ASIN 挖掘已
 
 %LOCALAPPDATA%\AmazonOperationsWorkspace\context\ads_relaunch_config.json
 
-若当前 Codex 环境可访问该文件，先读取它。配置文件不存在时，使用本次生成指令内嵌的配置快照；不得因读取失败而猜测历史 Campaign ID、否定词或用户设置。
+若当前 Codex 环境可访问该文件，先读取它。配置文件不存在时，使用本次生成指令内嵌的可编辑规则快照；不得因读取失败而猜测历史 Campaign ID、否定词或用户设置。当前广告任务页面不再依赖本机 Agent，Codex 应直接使用当前会话已连接的领星 MCP；不得要求用户提供本机 Agent 配对码，也不得调用 localhost / 127.0.0.1 Agent API。
+
+页面快照主要包含 global_settings、global_negative_rules 和 product_profiles。campaign_registry 与 execution_history 的权威来源始终是本机配置文件；不得因为页面快照缺少这两个字段或传入空对象，就清空、覆盖或重置本机已有记录。若本机文件不可访问且快照没有有效 Registry，只能将历史 Registry 视为未知/空白，不能声称已读取历史记录，也不能仅凭名称相似复用任何现有 Campaign。
 
 配置优先级：
 
@@ -54,22 +56,31 @@ description: 从领星广告搜索词报告中，为指定 Amazon ASIN 挖掘已
 3. global_settings
 4. Skill 中明确标注的安全默认规则
 
-本次指令内嵌配置快照是用户刚从前置程序提交的设置。读取本机文件后，如果同一字段的本机配置更新时间晚于快照，应以本机文件为准；否则使用本次快照。合并后在执行摘要中说明使用的配置版本/更新时间。
+本次指令内嵌配置快照是用户刚从前置页面提交的可编辑设置。对于 global_settings、global_negative_rules 和 product_profiles，读取本机配置文件后比较更新时间：本机配置较新时以本机文件为准，否则使用本次快照。campaign_registry 与 execution_history 始终以本机配置文件为权威来源，不受页面快照更新时间影响；若页面快照中显式附带了导入备份的 Registry，只有在本机配置文件不可访问时才可作为备用，并且必须说明来源。合并后在执行摘要中说明配置来源和更新时间。
 
 ### 配置结构
 
 - global_settings：默认 Marketplace、统计天数、有效投放去重天数、匹配方式、广告结构、Campaign 关键词上限、预算、竞价策略、Bid 系数、Bid 上下限、命名模板。
 - product_profiles[ASIN]：产品名称/简称、产品事实、各匹配方式订单区间、ASIN 专属 Campaign 预算覆盖、来源排除广告、否定关键词、否定商品 ASIN、产品专属目标 ACOS 等。
-- campaign_registry：仅保存本 Skill 成功创建的 Campaign ID、Ad Group ID、店铺、Marketplace、ASIN、结构池、序号、创建日期、状态和容量。Registry 对象键固定为 store_id|marketplace|ASIN|pool_key，便于前置程序按当前 ASIN 过滤。
+- campaign_registry：仅保存本 Skill 成功创建的 Campaign ID、Ad Group ID、店铺、Marketplace、ASIN、结构池、序号、创建日期、状态和容量。Registry 对象键固定为 store_id|marketplace|ASIN|pool_key；必须在解析真实 store_id 后按完整 Scope 过滤，不得只按 ASIN 跨店铺读取。
 - execution_history：保存每次执行的摘要、store_id、marketplace、ASIN、发现词数、添加词数、跳过原因、Campaign IDs 和时间；不得保存 Token、Cookie、API Key 或原始认证头。
 
 否定关键词的格式为 {keyword, match_type}，其中 match_type 只允许 EXACT 或 PHRASE。否定商品为 ASIN。规则可以分为全局与 ASIN 专属；同一条规则不得重复创建。
 
 ## 一、确认任务范围与产品事实
 
-本次至少需要一个有效的 10 位 ASIN。优先使用前置程序提供的店铺、Marketplace 和产品档案。
+本次至少需要一个有效的 10 位 ASIN。优先使用任务指令提供的店铺名称、Marketplace 和产品档案。任务中的 store_id 允许为空，store_name 也允许为空；在开始读取广告数据前，必须通过当前 Codex 会话已连接的领星 MCP 核实并确定真实店铺 Scope。
 
-1. 核实当前授权店铺与 Marketplace；必须与任务配置一致。
+### 店铺解析（无需本机 Agent）
+
+1. 若任务提供 store_id，仍须通过当前领星 MCP 核实该 ID 属于当前授权账户及指定 Marketplace。
+2. 若 store_id 为空且提供 store_name，先查询当前授权店铺清单，按店铺名称与 Marketplace 精确匹配真实 store_id；不能只凭店铺名称猜测 ID。
+3. 若 store_name 也为空，先读取本机已确认的默认店铺记录（如 local_context.json 或现有广告配置中有记录）；若没有，再通过领星 MCP 查询授权店铺。只有唯一一个符合 Marketplace 的店铺时才可自动选择。
+4. 若没有匹配项、出现多个同名/候选店铺，或当前 MCP 工具无法核实店铺 ID，停止后续查询并向用户列出候选或说明缺失项，请用户确认；不得猜测或跨店铺取数。
+5. 一旦核实，建立不可变 Scope：store_id + marketplace + ASIN/SKU/MSKU/FNSKU。所有搜索词数据、现有广告、重复检查、Campaign Registry、广告创建和执行记录必须使用同一 Scope。
+6. 当前页面不需要本机 Agent；不得要求配对码或调用本机 Agent HTTP API。
+
+1. 确认上方解析出的真实授权店铺和 Marketplace 与本次任务配置一致。
 2. 根据 ASIN 查询 Seller SKU/MSKU 和可投放商品信息。ASIN 与 SKU 必须来自领星或可信商品档案。
 3. 如果输入的是子 ASIN，优先使用该 ASIN 对应的可售 SKU。
 4. 如果输入 ASIN 对应多个不同 SKU，且无法判断用户希望投放哪一个，不要随意挑选；列出候选并请求用户确认。

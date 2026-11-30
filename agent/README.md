@@ -1,8 +1,8 @@
 # 亚马逊运营 Agent · 本地服务
 
-这个 Agent 是 **亚马逊运营工具箱** 的本地执行部分；销售计划网页在 `agent.html`，AI Skills 前置配置在 `skills.html` / `ads-relaunch.html`，HTTP 服务在 `agent/server.py`。销售计划与 Listing 使用独立只读采集层；广告再投放配置由本机服务持久保存，真正的 Amazon 广告创建由 Codex 中的 Ads Relaunch Skill 通过用户授权的领星 MCP 执行。
+这个 Agent 是 **亚马逊运营工具箱** 的本地执行部分；销售计划网页在 `agent.html`，AI Skills 前置配置在 `skills.html` / `ads-relaunch.html`，HTTP 服务在 `agent/server.py`。销售计划与 Listing 使用独立只读采集层；广告再投放页面不再依赖本机 Agent，页面设置保存在浏览器本地，Codex 通过当前会话已连接的领星 MCP 读取数据并执行 Skill，Campaign Registry 与执行历史由 Skill 写入本机配置文件。
 
-销售计划与 Listing 任务仍采用只读采集和分析，不通过本地 Agent 写入飞书或 Amazon。Ads Relaunch 页面只保存用户配置、ASIN 专属否定规则和 Skill Campaign Registry 元数据到本机；它不会代替 Codex 创建广告。广告创建在用户把前置程序生成的指令交给 Codex 后，由已安装的 Skill 调用领星 MCP 完成。领星库存字段和在途去重仍需按实际返回逐项确认；不确定时结果会标记待核对。
+销售计划与 Listing 任务仍采用只读采集和分析，不通过本地 Agent 写入飞书或 Amazon。Ads Relaunch 页面不再依赖本机 Agent：用户在浏览器填写店铺名称（也可留空让 Codex 识别默认/唯一店铺）、Marketplace 和广告规则，页面将可编辑设置保存在当前浏览器并生成 Codex 指令。Codex 通过当前会话已连接的领星 MCP 核实真实 store_id、读取广告数据并执行已安装的 Skill。Campaign Registry 与执行历史由 Skill 写入本机配置文件，供后续任务读取和复用。
 
 ## 统一 MCP 接入层与只读采集边界
 
@@ -63,12 +63,13 @@ lark-cli --version
 
 ## Ads Relaunch 前置配置
 
-1. 启动本机 Agent，在终端复制配对码。
-2. 打开 AI Skills →「广告出单词二次投放」，连接 Agent 并选择默认领星店铺。
-3. 配置统计天数、去重窗口、匹配方式订单区间、Campaign 结构、每个 Campaign 日预算、Bid 系数/上下限、命名、ASIN 专属排除广告和否定规则。
-4. 点击「保存全局与 ASIN 规则」后，配置会持久保存在本机。以后输入同一个 ASIN，会自动读取已保存的产品简称、订单区间、来源排除广告和否定规则。
-5. 点击「生成并复制 Codex 指令」，粘贴到 Codex 执行。Skill 创建成功后会把 Campaign/Ad Group ID 和执行记录写回同一配置文件，后续优先复用未满的 Skill Campaign。
-6. 若 health 检查显示 Skill 未安装，请确认目标文件 %USERPROFILE%\.codex\skills\amazon-ads-search-term-relaunch\SKILL.md 存在。
+1. 确认 Codex 桌面版已连接可用的领星 MCP，并已安装 `amazon-ads-search-term-relaunch` Skill。
+2. 打开 AI Skills →「广告出单词二次投放」。**不需要启动本机 Agent，也不需要输入配对码。**
+3. 店铺名称可以手动填写；留空时，Codex 会先读取本机已确认的默认店铺，再尝试从领星 MCP 识别唯一的 US 店铺。若存在多个候选，Codex 才会请用户确认。真实 store_id 必须由 MCP 核实，不能猜测。
+4. Marketplace 当前固定为 US。配置统计天数、去重窗口、匹配方式订单区间、Campaign 结构、每个 Campaign 日预算、Bid 系数/上下限、命名、ASIN 专属排除广告和否定规则。
+5. 「保存规则（当前浏览器）」将页面可编辑设置保存在当前浏览器；换浏览器或电脑时，可用「导出设置备份 / 导入设置备份」迁移这些规则。
+6. 点击「生成并复制 Codex 指令」，粘贴到 Codex 执行。Skill 从 `%LOCALAPPDATA%\\AmazonOperationsWorkspace\\context\\ads_relaunch_config.json` 读取历史 Campaign Registry 和执行记录，并在成功执行后更新同一文件，供后续复用。
+7. 如果 Codex 无法访问本机配置文件，必须明确说明历史 Registry 未读取；不得猜测历史 Campaign ID 或将名称相似的广告当作 Skill Campaign。
 
 当前页面的「建议再次运行间隔」只保存用户希望的运行频率，不会自动创建 Windows/Codex 定时任务。第一阶段只创建/追加关键词广告，不自动提高无曝光 Bid，也不按点击阈值暂停关键词；这些属于后续优化阶段。
 
