@@ -45,7 +45,7 @@ description: 从领星广告搜索词报告中，为指定 Amazon ASIN 挖掘已
 
 若当前 Codex 环境可访问该文件，先读取它。配置文件不存在时，使用本次生成指令内嵌的可编辑规则快照；不得因读取失败而猜测历史 Campaign ID、否定词或用户设置。当前广告任务页面不再依赖本机 Agent，Codex 应直接使用当前会话已连接的领星 MCP；不得要求用户提供本机 Agent 配对码，也不得调用 localhost / 127.0.0.1 Agent API。
 
-页面快照包含 global_settings、global_negative_rules、product_profiles，以及一个 ui_overrides 对象。ui_overrides 只列出用户在页面中明确修改的字段；空字符串、null 和空数组也可能是用户有意清空，必须按显式值处理。若本机配置文件存在，以文件为基础，只把 ui_overrides 中列出的嵌套字段合并进去；不得用页面快照中未修改的默认值覆盖本机已有设置。若配置文件不存在，才使用完整页面快照初始化，再应用 ui_overrides。ui_overrides 中的数组按整体替换，不做自动拼接。
+页面快照包含 global_settings、global_negative_rules、product_profiles，以及一个 ui_overrides 对象。ui_overrides 只列出用户在页面中明确修改的字段，且其嵌套路径与 ads_relaunch_config.json 的字段结构一致。空字符串、null 和空数组也可能是用户有意清空，必须按显式值处理。若本机配置文件存在，以文件为基础，只把 ui_overrides 中明确列出的嵌套字段合并到本机配置；不得用页面快照中未修改的默认值覆盖本机已有设置。若配置文件不存在，才使用完整页面快照初始化，再应用 ui_overrides。ui_overrides 中的数组按整体替换，不做自动拼接。页面对 ASIN 专属字段的覆盖路径包含对应 ASIN，不能把一个 ASIN 的产品设置应用到另一个 ASIN。
 
 campaign_registry 与 execution_history 的权威来源始终是本机配置文件；不得因为页面快照缺少这两个字段或传入空对象，就清空、覆盖或重置本机已有记录。若本机文件不可访问且快照没有有效 Registry，只能将历史 Registry 视为未知/空白，不能声称已读取历史记录，也不能仅凭名称相似复用任何现有 Campaign。config_updated_at 仅供记录，不作为覆盖本机设置的唯一依据。
 
@@ -58,7 +58,7 @@ campaign_registry 与 execution_history 的权威来源始终是本机配置文�
 3. global_settings
 4. Skill 中明确标注的安全默认规则
 
-本次指令内嵌快照是页面当前显示的完整设置；只有 ui_overrides 中列出的字段代表本次明确修改。读取本机配置文件后，先保留文件中的全部 global_settings、global_negative_rules、product_profiles、campaign_registry 和 execution_history，再将 ui_overrides 按嵌套路径合并到对应字段。若文件不存在，才以完整快照作为初始设置。合并后在执行摘要中说明本机配置文件是否读取成功、应用了哪些页面覆盖字段，以及 Registry/执行历史的来源。
+本次指令内嵌快照是页面当前显示的完整设置；只有 ui_overrides 中列出的字段代表本次明确修改。读取本机配置文件后，先保留文件中的全部 global_settings、global_negative_rules、product_profiles、campaign_registry 和 execution_history，再将 ui_overrides 按嵌套路径合并到对应字段。若 ui_overrides 为空，继续使用本机配置中的对应设置；若文件不存在，才以完整页面快照作为初始设置。config_updated_at 只用于审计，不决定整份配置的覆盖优先级。合并后在执行摘要中说明本机配置文件是否读取成功、应用了哪些页面覆盖字段，以及 Registry/执行历史的来源。
 
 ### 配置结构
 
