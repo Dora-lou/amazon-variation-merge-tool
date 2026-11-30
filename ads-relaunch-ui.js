@@ -2,8 +2,10 @@
 (() => {
   const DRAFT_KEY = 'amazonAdsRelaunchDraftV1';
   const STORE_NAME_KEY = 'amazonAdsRelaunchStoreNameV1';
+  const OVERRIDES_KEY = 'amazonAdsRelaunchOverrideFieldsV1';
   const $ = id => document.getElementById(id);
   let configDirty = false;
+  let pendingOverrideFields = new Set();
   let savedConfig = defaultConfig();
 
   function defaultConfig() {
@@ -280,8 +282,87 @@
     };
   }
 
-  function makeInstruction(config, task) {
+  function buildUiOverrides(config, task, changedFields) {
+    const selected = new Set(changedFields || []);
+    if (selected.has('__all__')) {
+      return {
+        global_settings: JSON.parse(JSON.stringify(config.global_settings)),
+        global_negative_rules: JSON.parse(JSON.stringify(config.global_negative_rules)),
+        product_profiles: JSON.parse(JSON.stringify(config.product_profiles || {}))
+      };
+    }
+    const result = {};
+    const globalPaths = {
+      reportDays: ['global_settings', 'report_days'],
+      duplicateDays: ['global_settings', 'duplicate_impression_days'],
+      executionInterval: ['global_settings', 'execution_interval_days'],
+      campaignLimit: ['global_settings', 'campaign_keyword_limit'],
+      campaignStructure: ['global_settings', 'campaign_structure'],
+      biddingStrategy: ['global_settings', 'bidding_strategy'],
+      exactCoeff: ['global_settings', 'bid_coefficients', 'exact'],
+      phraseCoeff: ['global_settings', 'bid_coefficients', 'phrase'],
+      broadCoeff: ['global_settings', 'bid_coefficients', 'broad'],
+      minBid: ['global_settings', 'min_bid'],
+      maxBid: ['global_settings', 'max_bid'],
+      defaultBid: ['global_settings', 'default_bid'],
+      budgetExact: ['global_settings', 'budgets', 'exact'],
+      budgetPhraseBroad: ['global_settings', 'budgets', 'phrase_broad'],
+      budgetPhrase: ['global_settings', 'budgets', 'phrase'],
+      budgetBroad: ['global_settings', 'budgets', 'broad'],
+      budgetAll: ['global_settings', 'budgets', 'all'],
+      campaignCode: ['global_settings', 'campaign_naming', 'code'],
+      campaignPrefix: ['global_settings', 'campaign_naming', 'prefix'],
+      dateFormat: ['global_settings', 'campaign_naming', 'date_format'],
+      labelExact: ['global_settings', 'campaign_naming', 'labels', 'exact'],
+      labelPhrase: ['global_settings', 'campaign_naming', 'labels', 'phrase'],
+      labelBroad: ['global_settings', 'campaign_naming', 'labels', 'broad'],
+      labelPhraseBroad: ['global_settings', 'campaign_naming', 'labels', 'phrase_broad'],
+      groupNameExact: ['global_settings', 'group_naming', 'exact'],
+      groupNamePhrase: ['global_settings', 'group_naming', 'phrase'],
+      groupNameBroad: ['global_settings', 'group_naming', 'broad'],
+      globalNegativeKeywords: ['global_negative_rules', 'negative_keywords'],
+      globalNegativeAsins: ['global_negative_rules', 'negative_product_asins']
+    };
+    const profilePaths = {
+      productName: ['product_name'],
+      productShortName: ['product_short_name'],
+      productBudgetExact: ['budgets', 'exact'],
+      productBudgetPhraseBroad: ['budgets', 'phrase_broad'],
+      productBudgetPhrase: ['budgets', 'phrase'],
+      productBudgetBroad: ['budgets', 'broad'],
+      productBudgetAll: ['budgets', 'all'],
+      exactMin: ['match_order_bands', 'exact', 'min_orders'],
+      exactMax: ['match_order_bands', 'exact', 'max_orders'],
+      phraseMin: ['match_order_bands', 'phrase', 'min_orders'],
+      phraseMax: ['match_order_bands', 'phrase', 'max_orders'],
+      broadMin: ['match_order_bands', 'broad', 'min_orders'],
+      broadMax: ['match_order_bands', 'broad', 'max_orders'],
+      profileExcludedCampaigns: ['excluded_source_campaigns'],
+      profileNegativeKeywords: ['negative_keywords'],
+      profileNegativeAsins: ['negative_product_asins'],
+      targetAcos: ['target_acos']
+    };
+    const readPath = (root, path) => path.reduce((value, key) => value == null ? undefined : value[key], root);
+    const writePath = (root, path, value) => {
+      let cursor = root;
+      path.slice(0, -1).forEach(key => {
+        if (!cursor[key] || typeof cursor[key] !== 'object') cursor[key] = {};
+        cursor = cursor[key];
+      });
+      cursor[path[path.length - 1]] = value;
+    };
+    selected.forEach(field => {
+      let path = globalPaths[field];
+      if (field === 'matchTypes') path = ['global_settings', 'match_types'];
+      if (profilePaths[field]) path = ['product_profiles', task.asin, ...profilePaths[field]];
+      if (path) writePath(result, path, readPath(config, path));
+    });
+    return result;
+  }
+
+  function makeInstruction(config, task, changedFields) {
     const profile = config.product_profiles[task.asin] || {};
+    const uiOverrides = buildUiOverrides(config, task, changedFields);
     const scopedRegistry = Object.fromEntries(
       Object.entries(config.campaign_registry || {}).filter(([key, entry]) => {
         const parts = key.split('|');
@@ -310,6 +391,7 @@
       global_settings: config.global_settings,
       global_negative_rules: config.global_negative_rules,
       product_profile: profile,
+      ui_overrides: uiOverrides,
       ...(Object.keys(scopedRegistry).length ? { campaign_registry: scopedRegistry } : {}),
       ...(scopedHistory.length ? { execution_history: scopedHistory } : {})
     };
@@ -334,7 +416,7 @@
       '- 特殊要求：' + (task.notes || '无'),
       '',
       '【配置快照 JSON】',
-      '以下 JSON 是本次页面提交的可编辑规则快照；同时读取本机配置文件，按 Skill 规定合并版本和记忆。Campaign Registry 与执行历史以本机配置文件为权威来源，不得被页面快照中的空值覆盖。',
+      '以下 JSON 包含完整页面设置快照和 ui_overrides。若本机配置文件存在，只将 ui_overrides 中明确列出的字段合并到本机配置，其余设置保持本机历史值；若配置文件不存在，再使用完整页面快照初始化。Campaign Registry 与执行历史始终以本机配置文件为权威来源。',
       '----- CONFIG JSON START -----',
       json,
       '----- CONFIG JSON END -----',
@@ -353,9 +435,9 @@
     ].join('\n');
   }
   async function persistConfig(config, quiet, markUpdated) {
-    const updatedAt = markUpdated || !savedConfig.updated_at
+    const updatedAt = markUpdated
       ? new Date().toISOString()
-      : savedConfig.updated_at;
+      : (savedConfig.updated_at || null);
     savedConfig = {
       ...savedConfig,
       schema_version: config.schema_version || '1.0',
@@ -365,6 +447,7 @@
       product_profiles: config.product_profiles || {}
     };
     localStorage.setItem(DRAFT_KEY, JSON.stringify(savedConfig));
+    localStorage.setItem(OVERRIDES_KEY, JSON.stringify(Array.from(pendingOverrideFields)));
     configDirty = false;
     if (!quiet) $('formStatus').textContent =
       '规则已保存到当前浏览器。Codex 指令会携带本次设置；Campaign Registry 和执行记录由 Skill 在本机配置文件中维护。';
@@ -380,8 +463,9 @@
       if (!profile.product_short_name && !profile.product_name) {
         $('formStatus').textContent = '未填写产品简称，Skill 将尝试从领星/Listing 读取产品名称并生成简称；如无法可靠识别会在创建前提示。';
       }
+      const changedFields = Array.from(pendingOverrideFields);
       await persistConfig(config, true, configDirty);
-      const instruction = makeInstruction(savedConfig, task);
+      const instruction = makeInstruction(savedConfig, task, changedFields);
       $('instructionPreview').textContent = instruction;
       $('instructionPreview').hidden = false;
       if (copy) {
@@ -445,9 +529,10 @@
       execution_history: Object.prototype.hasOwnProperty.call(incoming, 'execution_history')
         ? incoming.execution_history : currentHistory
     };
+    pendingOverrideFields = new Set(['__all__']);
     renderConfig();
     await persistConfig(savedConfig, true, true);
-    $('formStatus').textContent = '设置备份已导入并保存到当前浏览器。Campaign Registry 和执行记录仍以 Codex 本机配置文件为准。';
+    $('formStatus').textContent = '设置备份已导入并保存到当前浏览器；导入的页面设置会在下一次 Codex 指令中作为显式覆盖项。';
   }
   $('storeName').addEventListener('change', () => {
     const name = value('storeName');
@@ -488,16 +573,18 @@
   configFieldIds.forEach(id => {
     const node = $(id);
     if (!node) return;
-    node.addEventListener('input', () => { configDirty = true; });
-    node.addEventListener('change', () => { configDirty = true; });
+    node.addEventListener('input', () => { configDirty = true; pendingOverrideFields.add(id); });
+    node.addEventListener('change', () => { configDirty = true; pendingOverrideFields.add(id); });
   });
   document.querySelectorAll('input[name="matchType"]').forEach(node => {
-    node.addEventListener('change', () => { configDirty = true; });
+    node.addEventListener('change', () => { configDirty = true; pendingOverrideFields.add('matchTypes'); });
   });
 
   try {
     const draft = localStorage.getItem(DRAFT_KEY);
     if (draft) savedConfig = { ...defaultConfig(), ...JSON.parse(draft) };
+    const savedOverrides = localStorage.getItem(OVERRIDES_KEY);
+    if (savedOverrides) pendingOverrideFields = new Set(JSON.parse(savedOverrides));
     $('storeName').value = localStorage.getItem(STORE_NAME_KEY) || '';
   } catch (_) { /* ignore malformed local draft */ }
   renderConfig();
