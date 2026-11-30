@@ -407,7 +407,7 @@
     };
     const json = JSON.stringify(payload, null, 2);
     return [
-      '请调用我本机已安装的 amazon-ads-search-term-relaunch Skill，先读取数据并生成完整可审核的本次 Amazon SP 关键词出单词二次投放预览。除非我在当前任务中明确回复“确认执行”，否则不得创建、追加、启用、改预算、改竞价或向广告后台写入；得到明确确认后才按下面的配置真实执行。新建 Campaign 必须保持 PAUSED。',
+      '请调用 amazon-ads-search-term-relaunch Skill，先读取数据并生成完整可审核的本次 Amazon SP 关键词出单词二次投放预览。除非我在当前任务中明确回复“确认执行”，否则不得创建、追加、启用、改预算、改竞价或向广告后台写入；得到明确确认后才按下面的配置真实执行。新建 Campaign 必须保持 PAUSED。',
       '',
       '【店铺解析要求】',
       '- 本页面不连接本机 Agent；不得请求本机配对码，也不得调用 localhost / 127.0.0.1 Agent API。',
