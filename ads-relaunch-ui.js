@@ -1,11 +1,9 @@
 'use strict';
 (() => {
-  const API = 'http://127.0.0.1:8765';
-  const SESSION_KEY = 'amazonAgentPairKey';
   const DRAFT_KEY = 'amazonAdsRelaunchDraftV1';
+  const STORE_NAME_KEY = 'amazonAdsRelaunchStoreNameV1';
   const $ = id => document.getElementById(id);
-  let connected = false;
-  let stores = [];
+  let configDirty = false;
   let savedConfig = defaultConfig();
 
   function defaultConfig() {
@@ -29,28 +27,6 @@
     };
   }
 
-  function request(path, init) {
-    init = init || {};
-    const key = sessionStorage.getItem(SESSION_KEY) || '';
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 45000);
-    return fetch(API + path, {
-      ...init, mode: 'cors', cache: 'no-store', signal: controller.signal,
-      headers: { 'X-Agent-Key': key, ...(init.headers || {}) }
-    }).then(async response => {
-      const body = await response.json();
-      if (!response.ok) throw new Error(body.error || '本机 Agent 请求失败');
-      return body;
-    }).finally(() => clearTimeout(timeout));
-  }
-
-  function setConnection(ok, label, kind) {
-    connected = ok;
-    $('connectionState').textContent = label;
-    $('connectionState').className = 'status ' + (kind || (ok ? 'good' : 'warn'));
-    $('saveConfigBtn').disabled = !ok;
-    $('setDefaultStoreBtn').disabled = !ok || !$('storeChoice').value;
-  }
   function value(id) { return $(id).value.trim(); }
   function optionalNumber(id) {
     const raw = value(id);
@@ -82,69 +58,6 @@
   function checkedMatchTypes() {
     return Array.from(document.querySelectorAll('input[name="matchType"]:checked')).map(node => node.value);
   }
-  function selectedStore() {
-    const raw = value('storeChoice');
-    if (!raw) return null;
-    const split = raw.split('|');
-    return stores.find(row => row.store_id === split[0] && row.marketplace === split[1]) || null;
-  }
-  function setStoreDisplay() {
-    const store = selectedStore();
-    $('marketplaceDisplay').value = store ? store.marketplace : (savedConfig.global_settings.marketplace || 'US');
-    $('storeHint').textContent = store ? ('当前店铺：' + (store.name || store.store_id) + ' · ' + store.marketplace) : '请选择一个已授权店铺';
-    $('setDefaultStoreBtn').disabled = !connected || !store;
-  }
-
-  async function loadStores() {
-    const result = await request('/api/stores');
-    stores = result.stores || [];
-    const select = $('storeChoice');
-    select.replaceChildren(new Option('请选择领星店铺', ''));
-    stores.filter(row => row.enabled).forEach(row => {
-      const option = new Option((row.name || '未命名店铺') + ' · ' + row.store_id + ' · ' + row.marketplace,
-        row.store_id + '|' + row.marketplace);
-      select.append(option);
-    });
-    const preferred = result.default_store;
-    if (preferred) {
-      const match = stores.find(row => row.store_id === preferred.store_id &&
-        row.marketplace === preferred.marketplace && row.enabled);
-      if (match) select.value = match.store_id + '|' + match.marketplace;
-    }
-    if (!select.value && stores.filter(row => row.enabled).length === 1) {
-      const only = stores.find(row => row.enabled);
-      select.value = only.store_id + '|' + only.marketplace;
-    }
-    setStoreDisplay();
-  }
-
-  async function loadConfig() {
-    const result = await request('/api/ads/config');
-    savedConfig = result.config || defaultConfig();
-    renderConfig();
-  }
-
-  async function connect() {
-    const key = value('pairKey');
-    if (key) sessionStorage.setItem(SESSION_KEY, key);
-    try {
-      const health = await request('/api/health');
-      await request('/api/auth');
-      setConnection(true, '已连接');
-      $('skillInstallState').textContent = health.amazon_ads_relaunch_skill_found
-        ? '本机已检测到广告再投放 Skill'
-        : '本机尚未安装广告再投放 Skill；保存配置后请运行 agent/install-skill.ps1';
-      if (!health.amazon_ads_relaunch_skill_found) $('skillInstallState').style.color = '#9e6828';
-      await loadConfig();
-      try { await loadStores(); }
-      catch (storeError) { $('storeHint').textContent = '店铺读取失败：' + storeError.message; }
-      $('formStatus').textContent = '已读取本机持久配置。否定规则与 Campaign Registry 会保存在本机。';
-    } catch (error) {
-      setConnection(false, '连接失败');
-      $('formStatus').textContent = '连接失败：' + error.message + '。请确认本机 Agent 已启动且配对码正确。';
-    }
-  }
-
   function setNumber(id, number) {
     $(id).value = number === null || number === undefined ? '' : String(number);
   }
@@ -214,7 +127,7 @@
 
   function collectPersistentConfig() {
     const g = {
-      marketplace: selectedStore()?.marketplace || $('marketplaceDisplay').value || 'US',
+      marketplace: value('marketplaceDisplay').toUpperCase() || 'US',
       report_days: optionalNumber('reportDays'),
       duplicate_impression_days: optionalNumber('duplicateDays'),
       execution_interval_days: optionalNumber('executionInterval') ?? 7,
@@ -307,7 +220,8 @@
   function validateConfig(config, task) {
     const g = config.global_settings;
     if (!/^[A-Z0-9]{10}$/.test(task.asin)) throw new Error('请输入有效的 10 位 ASIN');
-    if (!task.store_id || !task.marketplace) throw new Error('请连接本机 Agent 并选择领星店铺');
+    if (task.marketplace !== 'US') throw new Error('当前 Skill 第一阶段仅支持 US Marketplace');
+    if (task.store_name.length > 120) throw new Error('店铺名称不能超过 120 字');
     if (!Number.isInteger(g.report_days) || g.report_days < 1) throw new Error('默认统计周期必须是大于0的整数天数');
     if (!Number.isInteger(g.duplicate_impression_days) || g.duplicate_impression_days < 1) throw new Error('去重窗口必须是大于0的整数天数');
     if (!Number.isInteger(g.campaign_keyword_limit) || g.campaign_keyword_limit < 1) throw new Error('请设置每个 Campaign 的最大关键词数');
@@ -352,12 +266,14 @@
   }
 
   function makeTask() {
-    const store = selectedStore();
+    const storeName = value('storeName');
+    if (storeName) localStorage.setItem(STORE_NAME_KEY, storeName);
+    else localStorage.removeItem(STORE_NAME_KEY);
     return {
       asin: value('asin').toUpperCase(),
-      store_id: store?.store_id || '',
-      store_name: store?.name || '',
-      marketplace: store?.marketplace || '',
+      store_id: '',
+      store_name: storeName,
+      marketplace: value('marketplaceDisplay').toUpperCase() || 'US',
       report_days: optionalNumber('reportDaysOverride'),
       extra_excluded_campaigns: uniqueStrings(lineList(value('extraExcludedCampaigns'))),
       notes: value('taskNotes')
@@ -366,20 +282,23 @@
 
   function makeInstruction(config, task) {
     const profile = config.product_profiles[task.asin] || {};
-    const registryPrefix = task.store_id + '|' + task.marketplace + '|' + task.asin + '|';
     const scopedRegistry = Object.fromEntries(
-      Object.entries(config.campaign_registry || {}).filter(([key]) => key.startsWith(registryPrefix))
+      Object.entries(config.campaign_registry || {}).filter(([key, entry]) => {
+        const parts = key.split('|');
+        const recordAsin = String(entry?.asin || parts[2] || '').toUpperCase();
+        const recordMarketplace = String(entry?.marketplace || parts[1] || '').toUpperCase();
+        return recordAsin === task.asin && recordMarketplace === task.marketplace;
+      })
     );
     const scopedHistory = (config.execution_history || []).filter(item =>
       item && String(item.asin || '').toUpperCase() === task.asin &&
-      String(item.store_id || '') === task.store_id &&
-      String(item.marketplace || '') === task.marketplace
+      String(item.marketplace || '').toUpperCase() === task.marketplace
     );
     const payload = {
       schema_version: config.schema_version,
       config_updated_at: config.updated_at || null,
       config_file_path: '%LOCALAPPDATA%\\AmazonOperationsWorkspace\\context\\ads_relaunch_config.json',
-      store: { store_id: task.store_id, store_name: task.store_name, marketplace: task.marketplace },
+      store: { store_id: '', store_name: task.store_name, marketplace: task.marketplace },
       task: {
         asin: task.asin,
         product_name: profile.product_name || '',
@@ -391,30 +310,38 @@
       global_settings: config.global_settings,
       global_negative_rules: config.global_negative_rules,
       product_profile: profile,
-      campaign_registry: scopedRegistry,
-      execution_history: scopedHistory
+      ...(Object.keys(scopedRegistry).length ? { campaign_registry: scopedRegistry } : {}),
+      ...(scopedHistory.length ? { execution_history: scopedHistory } : {})
     };
     const json = JSON.stringify(payload, null, 2);
     return [
       '请调用我本机已安装的 amazon-ads-search-term-relaunch Skill，先读取数据并生成完整可审核的本次 Amazon SP 关键词出单词二次投放预览。除非我在当前任务中明确回复“确认执行”，否则不得创建、追加、启用、改预算、改竞价或向广告后台写入；得到明确确认后才按下面的配置真实执行。新建 Campaign 必须保持 PAUSED。',
       '',
+      '【店铺解析要求】',
+      '- 本页面不连接本机 Agent；不得请求本机配对码，也不得调用 localhost / 127.0.0.1 Agent API。',
+      '- 本次任务的 store_id 留空。若填写了店铺名称，使用当前 Codex 会话中已连接的领星 MCP 工具查询授权店铺，并按店铺名称 + Marketplace 精确核实真实 store_id。',
+      '- 若店铺名称留空，先读取本机已确认的默认店铺记录；若没有，再通过领星 MCP 查询授权店铺。只有唯一一个符合条件的 US 店铺时才可自动选择。',
+      '- 若店铺名称不存在、出现多个同名/候选店铺，或无法通过 MCP 核实，不得猜测；列出候选并只在确有歧义时向我确认。',
+      '- 核实后将 Scope 固定为 store_id + marketplace + ASIN/SKU；所有广告数据读取、重复检查、Campaign Registry 匹配、创建和执行记录必须使用同一 Scope，严禁跨店铺复用。',
+      '',
       '【本次任务范围】',
       '- ASIN：' + task.asin,
-      '- 店铺：' + task.store_name + '（' + task.store_id + '）',
+      '- 店铺名称：' + (task.store_name || '未填写；由 Codex 读取已确认默认店铺或唯一 US 店铺'),
+      '- 店铺 ID：由 Codex 通过领星 MCP 核实，不由页面猜测',
       '- Marketplace：' + task.marketplace,
       '- 统计周期：近 ' + (task.report_days || config.global_settings.report_days) + ' 天',
       '- 临时排除来源广告：' + (task.extra_excluded_campaigns.join('；') || '无'),
       '- 特殊要求：' + (task.notes || '无'),
       '',
       '【配置快照 JSON】',
-      '以下 JSON 是本次前置程序生成的最新配置；同时读取本机配置文件，按 Skill 规定合并版本和记忆。不要让我重复填写已存在的设置。',
+      '以下 JSON 是本次页面提交的可编辑规则快照；同时读取本机配置文件，按 Skill 规定合并版本和记忆。Campaign Registry 与执行历史以本机配置文件为权威来源，不得被页面快照中的空值覆盖。',
       '----- CONFIG JSON START -----',
       json,
       '----- CONFIG JSON END -----',
       '',
       '【必须遵守】',
       '1. 先完整读取 amazon-ads-search-term-relaunch Skill 及其 references，再按真实领星 MCP 工具 schema 执行；不要猜测工具名或参数。',
-      '2. 以领星 Customer Search Term 广告归因订单为出单词来源；先按 ASIN、SKU、店铺、站点和统计周期过滤，再排除来源 Campaign 并汇总同一搜索词。',
+      '2. 以领星 Customer Search Term 广告归因订单为出单词来源；先按已核实的 ASIN、SKU、店铺、站点和统计周期过滤，再排除来源 Campaign 并汇总同一搜索词。',
       '3. 产品相关性是硬性条件；按 Exact/Phrase/Broad 各自订单区间分配，区间允许重叠；小样本正常参与，不设置额外最低点击门槛。',
       '4. 重复检查必须扫描该 ASIN 当前全部相关广告，唯一键为关键词文本+匹配方式；只有 Campaign、Ad Group、Keyword 均 ENABLED 且去重窗口内有曝光才跳过。不同匹配方式允许同时投放。',
       '5. 只复用本 Skill 的 campaign_registry 中已登记 Campaign；未满优先追加，按整个 Campaign（所有 Ad Group 合计）计算关键词上限；满额后才创建下一个序号 Campaign。',
@@ -425,15 +352,22 @@
       '10. 先输出完整预览和待确认项并等待当前任务中的明确人工确认；确认后再汇报创建成功/失败、各匹配方式关键词数量、重复跳过原因、Campaign Pool 复用情况及配置持久化结果。只有必要的 ASIN/SKU 或数据口径无法确认时才向我提问。'
     ].join('\n');
   }
-
-  async function persistConfig(config, quiet) {
-    if (!connected) throw new Error('请先连接本机 Agent，才能保存跨任务的 ASIN 记忆和 Campaign Registry');
-    const result = await request('/api/ads/config', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ config })
-    });
-    savedConfig = result.config || savedConfig;
-    if (!quiet) $('formStatus').textContent = '配置已保存到本机：全局规则、ASIN 否定规则和产品简称已持久化；Campaign Registry 保持不变。';
+  async function persistConfig(config, quiet, markUpdated) {
+    const updatedAt = markUpdated || !savedConfig.updated_at
+      ? new Date().toISOString()
+      : savedConfig.updated_at;
+    savedConfig = {
+      ...savedConfig,
+      schema_version: config.schema_version || '1.0',
+      updated_at: updatedAt,
+      global_settings: config.global_settings,
+      global_negative_rules: config.global_negative_rules,
+      product_profiles: config.product_profiles || {}
+    };
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(savedConfig));
+    configDirty = false;
+    if (!quiet) $('formStatus').textContent =
+      '规则已保存到当前浏览器。Codex 指令会携带本次设置；Campaign Registry 和执行记录由 Skill 在本机配置文件中维护。';
   }
 
   async function runGenerate(copy) {
@@ -446,25 +380,19 @@
       if (!profile.product_short_name && !profile.product_name) {
         $('formStatus').textContent = '未填写产品简称，Skill 将尝试从领星/Listing 读取产品名称并生成简称；如无法可靠识别会在创建前提示。';
       }
-      if (connected) await persistConfig(config, true);
-      else {
-        localStorage.setItem(DRAFT_KEY, JSON.stringify(config));
-        $('formStatus').textContent = '当前未连接本机 Agent：已在当前浏览器保存草稿，但不能保存 Campaign Registry/ASIN 长期记忆。请连接后保存。';
-      }
-      const promptConfig = connected ? savedConfig : { ...savedConfig, ...config };
-      const instruction = makeInstruction(promptConfig, task);
+      await persistConfig(config, true, configDirty);
+      const instruction = makeInstruction(savedConfig, task);
       $('instructionPreview').textContent = instruction;
       $('instructionPreview').hidden = false;
       if (copy) {
         await copyText(instruction);
-        $('formStatus').textContent = '已保存配置并复制完整 Codex 指令。打开 Codex 粘贴执行即可。';
+        $('formStatus').textContent = '页面设置已保存并复制完整 Codex 指令。打开 Codex 粘贴执行即可，无需连接本机 Agent。';
       } else {
         $('formStatus').textContent = '指令已生成，请核对下方完整内容。';
       }
       $('instructionPreview').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     } catch (error) { $('formStatus').textContent = error.message; }
   }
-
   async function copyText(text) {
     if (navigator.clipboard && window.isSecureContext) {
       await navigator.clipboard.writeText(text);
@@ -483,56 +411,56 @@
 
   function exportConfig() {
     try {
-      const config = { ...savedConfig, ...collectPersistentConfig() };
+      const editable = collectPersistentConfig();
+      const config = {
+        schema_version: '1.0',
+        updated_at: savedConfig.updated_at || null,
+        global_settings: editable.global_settings,
+        global_negative_rules: editable.global_negative_rules,
+        product_profiles: editable.product_profiles
+      };
       const blob = new Blob([JSON.stringify(config, null, 2)], { type: 'application/json;charset=utf-8' });
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.download = 'amazon-ads-relaunch-config.json';
+      link.download = 'amazon-ads-relaunch-settings.json';
       link.click();
       URL.revokeObjectURL(url);
-      $('formStatus').textContent = '已导出当前配置。Campaign Registry 以本机 Agent 中保存的版本为准。';
+      $('formStatus').textContent = '已导出页面设置备份。Campaign Registry 和执行记录由 Codex 在本机配置文件中维护，不包含在此设置备份中。';
     } catch (error) { $('formStatus').textContent = error.message; }
   }
-
   async function importConfig(file) {
     const incoming = JSON.parse(await file.text());
     if (!incoming || typeof incoming !== 'object' || !incoming.global_settings) throw new Error('配置文件格式不正确');
     const currentRegistry = savedConfig.campaign_registry || {};
     const currentHistory = savedConfig.execution_history || [];
-    savedConfig = { ...defaultConfig(), ...incoming };
-    if (!Object.prototype.hasOwnProperty.call(incoming, 'campaign_registry')) savedConfig.campaign_registry = currentRegistry;
-    if (!Object.prototype.hasOwnProperty.call(incoming, 'execution_history')) savedConfig.execution_history = currentHistory;
+    savedConfig = {
+      ...defaultConfig(),
+      ...incoming,
+      global_settings: { ...defaultConfig().global_settings, ...(incoming.global_settings || {}) },
+      global_negative_rules: incoming.global_negative_rules || defaultConfig().global_negative_rules,
+      product_profiles: incoming.product_profiles || {},
+      campaign_registry: Object.prototype.hasOwnProperty.call(incoming, 'campaign_registry')
+        ? incoming.campaign_registry : currentRegistry,
+      execution_history: Object.prototype.hasOwnProperty.call(incoming, 'execution_history')
+        ? incoming.execution_history : currentHistory
+    };
     renderConfig();
-    if (connected) {
-      await persistConfig(savedConfig, true);
-      $('formStatus').textContent = '配置已导入并保存到本机 Agent。';
-    } else {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify(savedConfig));
-      $('formStatus').textContent = '配置已载入当前页面草稿；连接本机 Agent 后再保存，才能长期记忆。';
-    }
+    await persistConfig(savedConfig, true, true);
+    $('formStatus').textContent = '设置备份已导入并保存到当前浏览器。Campaign Registry 和执行记录仍以 Codex 本机配置文件为准。';
   }
-
-  async function saveDefaultStore() {
-    const store = selectedStore();
-    if (!store) throw new Error('请先选择店铺');
-    const result = await request('/api/context/default-store', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ store_id: store.store_id, marketplace: store.marketplace })
-    });
-    $('storeHint').textContent = '已设为默认店铺：' + (result.default_store.store_name || store.name) + ' · ' + store.marketplace;
-  }
-
-  $('connectBtn').addEventListener('click', connect);
-  $('storeChoice').addEventListener('change', setStoreDisplay);
-  $('setDefaultStoreBtn').addEventListener('click', () => saveDefaultStore().catch(e => { $('formStatus').textContent = e.message; }));
+  $('storeName').addEventListener('change', () => {
+    const name = value('storeName');
+    if (name) localStorage.setItem(STORE_NAME_KEY, name);
+    else localStorage.removeItem(STORE_NAME_KEY);
+  });
   $('asin').addEventListener('change', loadProfileForAsin);
   $('saveConfigBtn').addEventListener('click', async () => {
     try {
       const config = collectPersistentConfig();
       const asin = value('asin').toUpperCase();
       if (asin && !/^[A-Z0-9]{10}$/.test(asin)) throw new Error('ASIN 必须为10位字母数字');
-      await persistConfig(config, false);
+      await persistConfig(config, false, true);
     } catch (error) { $('formStatus').textContent = error.message; }
   });
   $('previewBtn').addEventListener('click', () => runGenerate(false));
@@ -545,19 +473,32 @@
     event.target.value = '';
   });
 
+  const configFieldIds = [
+    'reportDays', 'duplicateDays', 'executionInterval', 'campaignLimit', 'campaignStructure',
+    'biddingStrategy', 'exactCoeff', 'phraseCoeff', 'broadCoeff', 'minBid', 'maxBid',
+    'defaultBid', 'budgetExact', 'budgetPhraseBroad', 'budgetPhrase', 'budgetBroad',
+    'budgetAll', 'campaignCode', 'campaignPrefix', 'labelExact', 'labelPhrase',
+    'labelBroad', 'labelPhraseBroad', 'groupNameExact', 'groupNamePhrase', 'groupNameBroad',
+    'dateFormat', 'productName', 'productShortName', 'productBudgetExact',
+    'productBudgetPhraseBroad', 'productBudgetPhrase', 'productBudgetBroad',
+    'productBudgetAll', 'exactMin', 'exactMax', 'phraseMin', 'phraseMax', 'broadMin',
+    'broadMax', 'profileExcludedCampaigns', 'profileNegativeKeywords',
+    'profileNegativeAsins', 'targetAcos', 'globalNegativeKeywords', 'globalNegativeAsins'
+  ];
+  configFieldIds.forEach(id => {
+    const node = $(id);
+    if (!node) return;
+    node.addEventListener('input', () => { configDirty = true; });
+    node.addEventListener('change', () => { configDirty = true; });
+  });
+  document.querySelectorAll('input[name="matchType"]').forEach(node => {
+    node.addEventListener('change', () => { configDirty = true; });
+  });
+
   try {
     const draft = localStorage.getItem(DRAFT_KEY);
-    if (draft) {
-      savedConfig = { ...defaultConfig(), ...JSON.parse(draft) };
-      renderConfig();
-    }
+    if (draft) savedConfig = { ...defaultConfig(), ...JSON.parse(draft) };
+    $('storeName').value = localStorage.getItem(STORE_NAME_KEY) || '';
   } catch (_) { /* ignore malformed local draft */ }
-
-  const existingKey = sessionStorage.getItem(SESSION_KEY);
-  if (existingKey) {
-    $('pairKey').value = existingKey;
-    connect();
-  } else {
-    renderConfig();
-  }
+  renderConfig();
 })();
