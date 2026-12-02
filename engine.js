@@ -77,6 +77,11 @@ async function inspect(buffer,filename){
  if(missing.length)fail('模板缺少必要字段：'+missing.join(', '));
  let dataStart=headerRow+3;
  for(let i=headerRow+1;i<headerRow+5;i++)if(Object.values(rr.get(i)||{}).join(' ').toLowerCase().includes('prefilled attributes')){dataStart=i+1;break}
+ // Amazon templates may contain an example product row between the technical headers and the real data area.
+ // Record those rows so they can be removed from the generated upload file without touching header/instruction rows.
+ const templateExampleRows=[...rr.entries()]
+  .filter(([row,cols])=>row>headerRow&&row<dataStart&&String(cols[fields.sku]||'').trim())
+  .map(([row])=>row);
  const dataRows=[...rr.entries()].filter(([row,cols])=>row>=dataStart&&(cols[fields.sku]||'').trim()).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
  const parents=dataRows.filter(row=>(row[fields.parentage]||'').toLowerCase()==='parent');
  const parent=parents[0]||{},children=dataRows.filter(row=>(row[fields.parentage]||'').toLowerCase()==='child');
@@ -140,7 +145,7 @@ async function inspect(buffer,filename){
  basic,dropdown_options,product_type:resolvedProductType,bullets,
  sample_children:sampleChildren,has_sample_parent:Object.keys(parent).length>0,has_sample_child:children.length>0,
  schema_field_indices:fields,default_theme_cols:Object.fromEntries(theme.split('/').map(t=>[t,inferCol(headers,t)]))};
- return {zip,sheetPath,sheet,headers,labels,fields,rr,shared,dataStart,parent,child:children[0]||{},meta,filename};
+ return {zip,sheetPath,sheet,headers,labels,fields,rr,shared,dataStart,templateExampleRows,parent,child:children[0]||{},meta,filename};
 }
 function validate(t,cfg){const errors=[],warnings=[],parentSku=String(cfg.parent_sku||'').trim();
  const theme=String(cfg.theme||'').trim(),children=cfg.children||[],mapping=cfg.theme_cols||{};
@@ -216,6 +221,9 @@ async function generate(t,cfg){const report=validate(t,cfg);if(report.errors.len
  setVal(po,'sku',fields,parentSku);setVal(po,'action',fields,'Create or Replace (Full Update)');
  setVal(po,'parentage',fields,'Parent');setVal(po,'theme',fields,theme);
  const sheet=t.sheet;const sd=node(sheet.documentElement,'sheetData');if(!sd)fail('模板没有 sheetData');
+ // Remove Amazon's prefilled example product row(s); keep all instruction and header rows intact.
+ const exampleRows=new Set(t.templateExampleRows||[]);
+ for(const row of nodes(sd,'row'))if(exampleRows.has(Number(attr(row,'r'))))sd.removeChild(row);
  const oldRows=nodes(sd,'row').filter(x=>Number(attr(x,'r'))>=t.dataStart);
  const templateParent=oldRows[0]||null,templateChild=oldRows[1]||templateParent;
  for(const r of oldRows)sd.removeChild(r);
