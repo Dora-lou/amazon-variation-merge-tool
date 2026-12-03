@@ -1,8 +1,16 @@
 # 亚马逊运营 Agent · 本地服务
 
-这个 Agent 是 **亚马逊运营工具箱** 的本地执行部分；销售计划网页在 `agent.html`，AI Skills 前置配置在 `skills.html` / `ads-relaunch.html`，HTTP 服务在 `agent/server.py`。销售计划与 Listing 使用独立只读采集层；广告再投放页面不再依赖本机 Agent，页面设置保存在浏览器本地，Codex 通过当前会话已连接的领星 MCP 读取数据并执行 Skill，Campaign Registry 与执行历史由 Skill 写入本机配置文件。
+这个 Agent 是 **亚马逊运营工具箱** 的本地执行部分；销售计划网页在 `agent.html`，数据连接中心在 `data-connections.html`，AI Skills 前置配置在 `skills.html` / `ads-relaunch.html`，HTTP 服务在 `agent/server.py`。销售计划与 Listing 使用独立只读采集层；广告再投放页面不再依赖本机 Agent，页面设置保存在浏览器本地，Codex 通过当前会话已连接的领星 MCP 读取数据并执行 Skill，Campaign Registry 与执行历史由 Skill 写入本机配置文件。
 
 销售计划与 Listing 任务仍采用只读采集和分析，不通过本地 Agent 写入飞书或 Amazon。Ads Relaunch 页面不再依赖本机 Agent：用户在浏览器填写店铺名称（也可留空让 Codex 识别默认/唯一店铺）、Marketplace 和广告规则，页面将可编辑设置保存在当前浏览器并生成 Codex 指令。Codex 通过当前会话已连接的领星 MCP 核实真实 store_id、读取广告数据并执行已安装的 Skill。Campaign Registry 与执行历史由 Skill 写入本机配置文件，供后续任务读取和复用。
+
+## 数据连接中心（无模型）
+
+- 打开工作台「数据连接」页面，启动本机 `agent/start-agent.bat` 并输入终端生成的配对码。
+- 领星：读取 Codex 本机配置中的 `yb-lingxing` Streamable HTTP MCP，使用固定只读店铺列表工具验证连接并列出当前授权店铺；这一步不调用 Codex 模型，也不要求登录模型服务。
+- 飞书：通过当前 Windows 用户已登录的 `lark-cli` 执行 `auth status` 和 `wiki +space-list`，验证 user 身份并确认「至拓-运营」知识库可见；不使用 App Secret，不在网页保存飞书凭证。
+- 页面只展示连接状态、授权店铺和知识库定位结果。领星与飞书互相独立，任一来源失败不会阻断另一来源的状态检查。
+- 当前所有连接检查均为只读；不会写入、修改或删除飞书工作表，也不会自动修改销售计划。后续计划/实际销量核对需在确认各产品销售计划表结构后另行实现。
 
 ## 统一 MCP 接入层与只读采集边界
 
@@ -87,5 +95,5 @@ python -m unittest discover -s agent -p "test_*.py" -v
 
 自动化测试使用模拟 MCP/飞书响应，不需要领星和飞书认证。实际生产联调需要在用户自己的电脑执行，依次检查 `/api/health`、只读领星和飞书调用、库存字段映射、结构化输出。修改代码后通过 GitHub 更新；不要将凭证写入 `.py`、配置或 Git 日志。
 
-接口：`GET /api/health`（公开健康状态）、`GET /api/auth`（验证配对码）、`GET /api/mcp` / `GET /api/mcp/tools`（完整 Server/工具清单）、`POST /api/mcp/refresh` / `POST /api/mcp/reconnect`（动态发现/重连）、`POST /api/mcp/call` / `POST /api/mcp/tool-call`（统一调用及 function tool-call 分发）、`GET /api/mcp/logs` / `GET /api/mcp/logs/{id}`（脱敏调用日志）、`POST /api/jobs/preview`（排队只读预览）、`GET /api/jobs/{id}`（查看进度/结果）、`GET/POST /api/ads/config`（读写本机 Ads Skill 配置）。MCP 接口仍受本机来源和 Agent 配对码保护，高风险调用需要确认。
+接口：`GET /api/health`（公开健康状态）、`GET /api/auth`（验证配对码）、`GET /api/feishu/status`（只读检查飞书 user 授权与目标知识库）、`GET /api/mcp` / `GET /api/mcp/tools`（完整 Server/工具清单）、`POST /api/mcp/refresh` / `POST /api/mcp/reconnect`（动态发现/重连）、`POST /api/mcp/call` / `POST /api/mcp/tool-call`（统一调用及 function tool-call 分发）、`GET /api/mcp/logs` / `GET /api/mcp/logs/{id}`（脱敏调用日志）、`POST /api/jobs/preview`（排队只读预览）、`GET /api/jobs/{id}`（查看进度/结果）、`GET/POST /api/ads/config`（读写本机 Ads Skill 配置）。MCP 接口仍受本机来源和 Agent 配对码保护，高风险调用需要确认。
 
