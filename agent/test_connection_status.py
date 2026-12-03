@@ -45,6 +45,18 @@ class FeishuConnectionStatusTests(unittest.TestCase):
         self.assertEqual(run.call_count, 1)
         self.assertIn("授权状态", result["error"])
 
+    def test_wiki_lookup_failure_keeps_authenticated_user_as_partial(self):
+        with patch.object(collectors, "_run_lark", side_effect=[
+            {"ok": True, "identity": "user", "data": {"verified": True}},
+            collectors.CollectionError("知识库读取权限不足"),
+        ]):
+            result = collectors.collect_feishu_connection_status("lark-cli")
+
+        self.assertEqual(result["status"], "partial")
+        self.assertTrue(result["authenticated"])
+        self.assertFalse(result["knowledge_base_found"])
+        self.assertIn("权限不足", result["error"])
+
     def test_missing_cli_is_reported_without_subprocess(self):
         with patch.object(collectors, "_run_lark") as run:
             result = collectors.collect_feishu_connection_status(None)
