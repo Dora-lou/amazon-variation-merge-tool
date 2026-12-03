@@ -8,6 +8,7 @@
 - **运营工具中心**：变体合并和 Listing 修改，生成 Excel 上传文件。
 - **商品库**：本浏览器保存 Listing ASIN/MSKU、清货计费资料与库存、类目模板；支持 ZIP 备份与恢复。
 - **AI Skills**：集中展示 Codex 技能，包括销售计划、广告出单词二次投放等；广告二次投放页面无需连接本机 Agent，直接使用 Codex 已连接的领星 MCP。
+- **数据连接中心**：通过本机 Agent 只读检查领星 MCP 店铺授权和飞书 `lark-cli` 用户授权，验证「至拓-运营」知识库；不调用 AI 模型，不把 Token/Secret 放到网页或 GitHub。
 - **Niche 数据提取**：按产品管理多个 Niche，上传 Product 与 Search Term CSV 后自动计算并导出一个多 Sheet Excel 工作簿。
 - **SQR 搜索查询分析**：上传 Amazon Search Query Performance CSV，分析搜索词漏斗与 ASIN 份额。
 - **清货与移除费用计算器**：导入父/子 ASIN、领星毛重、包装尺寸、ASP 和 FBA/AWD 五项库存，自动汇总库存并估算批量清货、移除退回和弃置费用。
