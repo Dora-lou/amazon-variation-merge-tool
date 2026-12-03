@@ -30,7 +30,8 @@ from urllib.parse import parse_qs, urlsplit
 
 from business_context import (build_codex_context, load_context, load_rules,
                               save_product_mappings, set_default_store)
-from read_only_collectors import (collect_feishu_connection_status, collect_store_options,\n                                  collect_trusted_data, resolve_lark_cli)
+from read_only_collectors import (collect_feishu_connection_status, collect_store_options,
+                                  collect_trusted_data, resolve_lark_cli)
 from version import BUILD_VERSION
 from listing_collectors import collect_listing_data
 from listing_engine import LISTING_SCHEMA, make_listing_prompt, validate_listing_result
