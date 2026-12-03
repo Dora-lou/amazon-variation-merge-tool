@@ -1230,6 +1230,48 @@ def _lark_auth_identity(payload: Any) -> tuple[bool, str]:
     return verified, identity
 
 
+def collect_feishu_connection_status(lark_bin: str | None) -> dict:
+    """Verify the existing Feishu user session and the configured operations wiki, read-only."""
+    result = {
+        "status": "error", "collected_at": utc_now(), "cli_found": bool(lark_bin),
+        "authenticated": False, "identity": "", "knowledge_base": DEFAULT_KNOWLEDGE_BASE,
+        "knowledge_base_found": False, "space_count": 0, "error": "",
+    }
+    if not lark_bin:
+        result["error"] = "未找到 lark-cli"
+        return result
+    try:
+        auth = _run_lark(lark_bin, ["auth", "status", "--json", "--verify"])
+        verified, identity = _lark_auth_identity(auth)
+        if not verified or identity != "user":
+            raise CollectionError("飞书用户授权状态无法确认")
+        result["authenticated"] = True
+        result["identity"] = "user"
+        spaces_payload = _run_lark(lark_bin, [
+            "wiki", "+space-list", "--as", "user", "--page-all",
+            "--page-limit", "10", "--format", "json"
+        ])
+        spaces = _list_items(spaces_payload)
+        names = [str(space.get("name") or space.get("title") or "").strip()
+                 for space in spaces]
+        matches = [name for name in names if name == DEFAULT_KNOWLEDGE_BASE]
+        result["space_count"] = len(spaces)
+        result["knowledge_base_found"] = len(matches) == 1
+        if len(matches) == 1:
+            result["status"] = "ok"
+        elif not matches:
+            result["status"] = "partial"
+            result["error"] = f"飞书账号已授权，但未找到知识库「{DEFAULT_KNOWLEDGE_BASE}」"
+        else:
+            result["status"] = "partial"
+            result["error"] = f"飞书账号已授权，但知识库「{DEFAULT_KNOWLEDGE_BASE}」无法唯一定位"
+    except CollectionError as exc:
+        result["error"] = str(exc)
+    except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        result["error"] = f"飞书连接检查返回格式无效：{type(exc).__name__}"
+    return result
+
+
 def _workbook_sheets(payload: Any) -> list[dict]:
     """Return bounded sheet descriptors, including hidden sheets when reported."""
     descriptors = []
