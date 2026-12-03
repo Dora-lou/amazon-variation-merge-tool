@@ -1231,7 +1231,7 @@ def _lark_auth_identity(payload: Any) -> tuple[bool, str]:
 
 
 def collect_feishu_connection_status(lark_bin: str | None) -> dict:
-    """Verify the existing Feishu user session and the configured operations wiki, read-only."""
+    """Verify Feishu user auth and the target wiki; keep valid auth visible when wiki lookup is partial."""
     result = {
         "status": "error", "collected_at": utc_now(), "cli_found": bool(lark_bin),
         "authenticated": False, "identity": "", "knowledge_base": DEFAULT_KNOWLEDGE_BASE,
