@@ -57,6 +57,18 @@ class FeishuConnectionStatusTests(unittest.TestCase):
         self.assertFalse(result["knowledge_base_found"])
         self.assertIn("权限不足", result["error"])
 
+    def test_duplicate_target_wikis_are_not_treated_as_unique(self):
+        with patch.object(collectors, "_run_lark", side_effect=[
+            {"ok": True, "identity": "user", "data": {"verified": True}},
+            {"data": {"items": [{"name": "至拓-运营"}, {"name": "至拓-运营"}]}},
+        ]):
+            result = collectors.collect_feishu_connection_status("lark-cli")
+
+        self.assertEqual(result["status"], "partial")
+        self.assertTrue(result["authenticated"])
+        self.assertFalse(result["knowledge_base_found"])
+        self.assertIn("无法唯一定位", result["error"])
+
     def test_missing_cli_is_reported_without_subprocess(self):
         with patch.object(collectors, "_run_lark") as run:
             result = collectors.collect_feishu_connection_status(None)
