@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>数据连接中心｜亚马逊运营工作台</title>
+<link rel="stylesheet" href="./workspace-shell.css?v=workspace-brand-20261105-3"/>
+<style>
+:root{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;color:#24364b;background:#f5f7f9;font-size:14px;line-height:1.65}
+*{box-sizing:border-box}body{margin:0}.shell{max-width:1180px;margin:0 auto;padding:22px 28px 60px}
+.hero{margin:0 0 22px;padding:30px 36px;border-radius:20px;background:linear-gradient(114deg,#1c344e 0%,#254b6c 56%,#35678a 100%);color:#fff}
+.eyebrow{font-size:10px;letter-spacing:.17em;font-weight:800;color:#bdd6ef}.hero h1{margin:7px 0 0;font-size:30px;line-height:1.3}.hero p{max-width:780px;margin:9px 0 0;color:#d5e3f1;font-size:13px;line-height:1.8}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}.panel{min-width:0;padding:22px;background:#fff;border:1px solid #e0e7f0;border-radius:16px;box-shadow:0 4px 18px rgba(34,54,76,.04)}
+.panel h2{margin:0;font-size:17px;color:#2c4257}.sub{margin:5px 0 17px;color:#8191a0;font-size:12px}
+.status-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:18px}
+.status-card{padding:13px;border:1px solid #e5ebf0;border-radius:12px;background:#fafbfd;min-width:0}
+.status-card small{display:block;color:#8393a2;font-size:11px}.status-card strong{display:block;margin-top:5px;color:#354b5f;font-size:14px;overflow-wrap:anywhere}
+.status-pill{display:inline-flex;align-items:center;margin-top:8px;padding:4px 8px;border-radius:7px;background:#eef2f5;color:#6d7d8b;font-size:11px;font-weight:750}
+.status-pill.good{background:#e7f4ec;color:#26734c}.status-pill.warn{background:#fff4e4;color:#986627}.status-pill.bad{background:#fceeee;color:#a04444}
+.field{display:flex;flex-direction:column;gap:6px;min-width:0}.field label{font-size:12px;font-weight:750;color:#405769}
+input,select{width:100%;min-height:42px;border:1px solid #d2dce5;border-radius:9px;padding:9px 11px;background:#fff;color:#293f52;font:inherit;outline:none}
+input:focus,select:focus{border-color:#5d88b4;box-shadow:0 0 0 3px rgba(76,125,177,.12)}
+.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:14px}
+button{border:1px solid #d1dce5;border-radius:9px;padding:10px 14px;background:#fff;color:#385164;font:inherit;font-size:12px;font-weight:750;cursor:pointer}
+button.primary{background:#2c628e;border-color:#2c628e;color:#fff}button:hover{filter:brightness(.98)}button:disabled{opacity:.5;cursor:not-allowed}
+.detail{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;padding:10px 0;border-bottom:1px solid #edf1f4;font-size:12px}.detail:last-child{border-bottom:0}.detail span:first-child{color:#7a8b9b}.detail strong{text-align:right;color:#3b5063;overflow-wrap:anywhere}
+.note{margin-top:15px;padding:13px 15px;border:1px solid #dce8f1;border-radius:11px;background:#f3f7fb;color:#5d7488;font-size:12px;line-height:1.8}
+.full{grid-column:1/-1}.hint{color:#8494a2;font-size:11px;line-height:1.7}.error{margin-top:10px;color:#a04e4e;font-size:12px;line-height:1.7}.success{color:#26734c}
+@media(max-width:760px){.shell{padding:16px 14px 40px}.grid{grid-template-columns:1fr}.full{grid-column:auto}.status-grid{grid-template-columns:1fr}.hero{padding:25px 22px}.hero h1{font-size:26px}.panel{padding:17px}}
+</style>
+</head>
+<body>
+<main class="shell">
+<header class="workspace-header">
+<a class="workspace-brand" href="./index.html" aria-label="亚马逊运营工作台首页"><span class="workspace-logo" aria-hidden="true">O</span><span><span class="workspace-name">亚马逊运营工作台</span><span class="workspace-sub">Amazon Operations Workspace</span></span></a>
+<nav class="workspace-nav" aria-label="工具模块">
+<a href="./index.html">首页</a>
+<a href="./tools.html">运营工具中心</a>
+<a href="./skills.html">AI Skills</a>
+<a href="./variation-guide.html">知识库</a>
+<a href="./listing.html?view=library">商品库</a>
+<a href="./data-connections.html" class="active" aria-current="page">数据连接</a>
+</nav>
+</header>
+
+<section class="hero">
+<div class="eyebrow">READ-ONLY BUSINESS DATA CONNECTIONS</div>
+<h1>数据连接中心</h1>
+<p>通过本机 Agent 直接读取领星 MCP 和飞书账号，检查授权、店铺及「至拓-运营」知识库状态。当前版本只做连接与读取验证，不调用 DeepSeek、GPT 或 Codex 模型，也不会修改飞书数据。</p>
+</section>
+
+<div class="grid">
+<section class="panel">
+<h2>连接本机数据服务</h2>
+<p class="sub">先在这台电脑启动 Agent，再输入终端显示的本机配对码。</p>
+<div class="status-grid">
+<div class="status-card"><small>本机 Agent</small><strong id="agentState">尚未连接</strong><span id="agentPill" class="status-pill warn">待连接</span></div>
+<div class="status-card"><small>领星 MCP</small><strong id="lingxingState">尚未检查</strong><span id="lingxingPill" class="status-pill">待检查</span></div>
+<div class="status-card"><small>飞书</small><strong id="feishuState">尚未检查</strong><span id="feishuPill" class="status-pill">待检查</span></div>
+</div>
+<div class="field">
+<label for="pairKey">本机配对码</label>
+<input id="pairKey" type="password" autocomplete="off" spellcheck="false" placeholder="粘贴 start-agent.bat 终端显示的配对码"/>
+</div>
+<div class="actions">
+<button class="primary" id="connectBtn" type="button">连接本机 Agent</button>
+<button id="refreshBtn" type="button" disabled>重新检查连接</button>
+<button id="disconnectBtn" type="button">断开</button>
+</div>
+<p class="hint" id="connectMessage">后台地址：127.0.0.1:8765。配对码只保存在当前浏览器标签页会话中。</p>
+<div class="note">无模型运行：领星通过本机 Codex 配置中的 <strong>yb-lingxing MCP</strong> 直接执行只读查询；飞书通过已登录的 <strong>lark-cli</strong> 读取授权状态和知识库列表。Codex CLI 在这里仅用于读取 MCP 配置，不会启动模型分析任务。</div>
+</section>
+
+<section class="panel">
+<h2>领星店铺</h2>
+<p class="sub">通过领星只读接口获取当前账号已授权店铺，不需要手动填写店铺 ID。</p>
+<div class="detail"><span>连接方式</span><strong>yb-lingxing · Streamable HTTP MCP</strong></div>
+<div class="detail"><span>读取权限</span><strong>只读：店铺列表</strong></div>
+<div class="detail"><span>Agent 版本</span><strong id="agentVersion">—</strong></div>
+<div class="detail"><span>已授权店铺</span><strong id="storeCount">尚未读取</strong></div>
+<div class="field" style="margin-top:16px">
+<label for="storeChoice">选择默认店铺</label>
+<select id="storeChoice" disabled><option value="">请先连接并读取领星店铺</option></select>
+</div>
+<div class="actions"><button id="saveStoreBtn" type="button" disabled>设为默认店铺</button></div>
+<p class="hint" id="storeMessage">默认店铺只保存在本机应用数据中，不会上传至 GitHub。</p>
+</section>
+
+<section class="panel">
+<h2>飞书知识库</h2>
+<p class="sub">使用当前 Windows 用户已登录的飞书身份，验证知识库访问情况。</p>
+<div class="detail"><span>连接方式</span><strong>lark-cli · user 身份</strong></div>
+<div class="detail"><span>用户授权</span><strong id="feishuAuth">尚未检查</strong></div>
+<div class="detail"><span>目标知识库</span><strong>至拓-运营</strong></div>
+<div class="detail"><span>知识库定位</span><strong id="knowledgeBaseState">尚未检查</strong></div>
+<div class="detail"><span>可访问知识库数量</span><strong id="spaceCount">—</strong></div>
+<p class="error" id="feishuError" hidden></p>
+</section>
+
+<section class="panel">
+<h2>检查记录</h2>
+<p class="sub">只显示本机连接检查结果，不保存业务明细或任何凭证。</p>
+<div class="detail"><span>最近检查时间</span><strong id="checkedAt">—</strong></div>
+<div class="detail"><span>Codex CLI</span><strong id="codexState">尚未检查</strong></div>
+<div class="detail"><span>飞书 CLI</span><strong id="larkCliState">尚未检查</strong></div>
+<div class="detail"><span>数据安全</span><strong>本机读取 · 只读 · 不上传凭证</strong></div>
+<p class="hint" id="lastMessage">连接成功后，这里会显示最近一次检查时间和结果。</p>
+</section>
+
+<section class="panel full">
+<h2>当前接入范围</h2>
+<p class="sub">本次先把两个数据源接通并验证，不直接修改销售计划或经营数据。</p>
+<div class="detail"><span>领星</span><strong>读取授权店铺列表；后续监控可复用已验证的 SKU、销量和库存采集器</strong></div>
+<div class="detail"><span>飞书</span><strong>验证用户授权并定位「至拓-运营」知识库；后续按产品读取销售计划表</strong></div>
+<div class="detail"><span>AI 模型</span><strong class="success">不接入、不调用、不产生模型 Token</strong></div>
+<div class="detail"><span>数据写入</span><strong>当前关闭；所有连接检查均为只读</strong></div>
+<div class="note">连接成功后，下一步可以在这个页面上增加产品计划配置与「计划销量 vs 实际销量」自动核对。需要先确认具体飞书销售计划表的列结构，再实现可靠的 SKU/月度对比，避免把不同产品的表格格式误读为同一口径。</div>
+</section>
+</div>
+</main>
+
+<script>
+'use strict';
+(() => {
+  const API_BASE = 'http://127.0.0.1:8765';
+  const SESSION_KEY = 'amazonAgentPairKey';
+  const $ = id => document.getElementById(id);
+  let connected = false;
+  let stores = [];
+
+  function setPill(id, text, kind) {
+    const node = $(id);
+    node.textContent = text;
+    node.className = 'status-pill' + (kind ? ' ' + kind : '');
+  }
+  function setConnectionState(text, kind) {
+    $('agentState').textContent = text;
+    setPill('agentPill', text, kind);
+    connected = kind === 'good';
+    $('refreshBtn').disabled = !connected;
+    $('saveStoreBtn').disabled = !connected || !$('storeChoice').value;
+  }
+  async function request(path, init) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), path === '/api/stores' ? 60000 : 45000);
+    const options = init || {};
+    try {
+      const response = await fetch(API_BASE + path, {
+        ...options,
+        mode: 'cors',
+        cache: 'no-store',
+        signal: controller.signal,
+        headers: { 'X-Agent-Key': sessionStorage.getItem(SESSION_KEY) || '', ...(options.headers || {}) }
+      });
+      const body = await response.json();
+      if (!response.ok) {
+        const error = new Error(body.error || '本机 Agent 请求失败');
+        error.payload = body;
+        throw error;
+      }
+      return body;
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  function displayError(error) {
+    return error && error.payload && error.payload.error ? error.payload.error : (error.message || '连接失败');
+  }
+  async function refreshConnections(quiet) {
+    if (!connected) return;
+    $('lingxingState').textContent = '正在检查…';
+    setPill('lingxingPill', '检查中', '');
+    $('feishuState').textContent = '正在检查…';
+    setPill('feishuPill', '检查中', '');
+    $('storeMessage').textContent = '正在读取领星店铺列表…';
+    $('feishuError').hidden = true;
+
+    const results = await Promise.allSettled([
+      request('/api/stores'),
+      request('/api/feishu/status')
+    ]);
+
+    const lingxing = results[0];
+    if (lingxing.status === 'fulfilled') {
+      const body = lingxing.value;
+      stores = Array.isArray(body.stores) ? body.stores : [];
+      $('storeCount').textContent = String(stores.filter(item => item.enabled).length) + ' 个可用 / ' + String(stores.length) + ' 个记录';
+      $('storeChoice').replaceChildren(new Option('请选择店铺', ''));
+      for (const store of stores) {
+        const label = (store.name || '未命名店铺') + ' · ' + (store.marketplace || '未知站点') + ' · ' + store.store_id + (store.enabled ? '' : ' · 不可用');
+        const option = new Option(label, store.store_id + '|' + store.marketplace);
+        option.disabled = !store.enabled;
+        $('storeChoice').append(option);
+      }
+      const preferred = body.default_store;
+      if (preferred) {
+        const key = preferred.store_id + '|' + preferred.marketplace;
+        if (Array.from($('storeChoice').options).some(option => option.value === key)) $('storeChoice').value = key;
+      }
+      $('lingxingState').textContent = stores.length ? '已读取店铺' : '已连接，暂无店铺记录';
+      setPill('lingxingPill', stores.length ? '连接正常' : '无店铺记录', stores.length ? 'good' : 'warn');
+      $('storeMessage').textContent = body.error || (stores.length ? '领星只读接口已成功返回店铺列表。' : '接口连接成功，但没有返回店铺记录，请检查账号授权。');
+      $('saveStoreBtn').disabled = !connected || !$('storeChoice').value;
+    } else {
+      stores = [];
+      $('storeChoice').replaceChildren(new Option('领星读取失败', ''));
+      $('storeCount').textContent = '读取失败';
+      $('lingxingState').textContent = '连接失败';
+      setPill('lingxingPill', '需要检查', 'bad');
+      $('storeMessage').textContent = displayError(lingxing.reason);
+      $('saveStoreBtn').disabled = true;
+    }
+
+    const feishu = results[1];
+    if (feishu.status === 'fulfilled') {
+      const body = feishu.value;
+      const isReady = body.status === 'ok';
+      $('feishuState').textContent = isReady ? '已连接' : '部分连接';
+      setPill('feishuPill', isReady ? '连接正常' : '知识库待核对', isReady ? 'good' : 'warn');
+      $('feishuAuth').textContent = body.authenticated ? '已验证（user）' : '未验证';
+      $('knowledgeBaseState').textContent = body.knowledge_base_found ? '已定位' : '未定位 / 不唯一';
+      $('spaceCount').textContent = String(body.space_count || 0);
+      $('feishuError').hidden = !body.error;
+      $('feishuError').textContent = body.error || '';
+    } else {
+      $('feishuState').textContent = '连接失败';
+      setPill('feishuPill', '需要检查', 'bad');
+      $('feishuAuth').textContent = '未验证';
+      $('knowledgeBaseState').textContent = '无法读取';
+      $('spaceCount').textContent = '—';
+      $('feishuError').hidden = false;
+      $('feishuError').textContent = displayError(feishu.reason);
+    }
+
+    $('checkedAt').textContent = new Date().toLocaleString('zh-CN', { hour12: false });
+    $('lastMessage').textContent = '已完成本次连接检查。领星与飞书分别显示状态，单一数据源失败不会阻断另一方。';
+    if (!quiet) $('connectMessage').textContent = '连接检查完成；请查看领星和飞书各自的状态。';
+  }
+  async function connect(quiet) {
+    const typedKey = $('pairKey').value.trim();
+    if (typedKey) sessionStorage.setItem(SESSION_KEY, typedKey);
+    if (!sessionStorage.getItem(SESSION_KEY)) {
+      $('connectMessage').textContent = '请先输入启动本机 Agent 时终端显示的配对码。';
+      setConnectionState('需要配对码', 'warn');
+      return;
+    }
+    try {
+      const health = await request('/api/health');
+      await request('/api/auth');
+      $('agentVersion').textContent = health.agent_version || '—';
+      $('codexState').textContent = health.codex_found ? '已检测到' : '未检测到';
+      $('larkCliState').textContent = health.lark_cli_found ? '已检测到' : '未检测到';
+      setConnectionState('已连接', 'good');
+      $('connectMessage').textContent = '本机 Agent 已连接，正在分别检查领星和飞书…';
+      await refreshConnections(quiet);
+    } catch (error) {
+      setConnectionState('连接失败', 'bad');
+      $('connectMessage').textContent = displayError(error) + '。请确认 Agent 已启动，并允许浏览器访问本地网络。';
+      if (!quiet) alert('连接本机 Agent 失败：' + displayError(error));
+    }
+  }
+  $('connectBtn').addEventListener('click', () => connect(false));
+  $('refreshBtn').addEventListener('click', () => refreshConnections(false));
+  $('disconnectBtn').addEventListener('click', () => {
+    sessionStorage.removeItem(SESSION_KEY);
+    $('pairKey').value = '';
+    setConnectionState('尚未连接', 'warn');
+    $('lingxingState').textContent = '尚未检查';
+    $('feishuState').textContent = '尚未检查';
+    setPill('lingxingPill', '待检查', '');
+    setPill('feishuPill', '待检查', '');
+    $('connectMessage').textContent = '已断开本机 Agent。';
+  });
+  $('storeChoice').addEventListener('change', () => {
+    $('saveStoreBtn').disabled = !connected || !$('storeChoice').value;
+  });
+  $('saveStoreBtn').addEventListener('click', async () => {
+    const parts = $('storeChoice').value.split('|');
+    if (parts.length !== 2) return;
+    try {
+      const body = await request('/api/context/default-store', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ store_id: parts[0], marketplace: parts[1] })
+      });
+      $('storeMessage').textContent = '默认店铺已保存：' + (body.default_store.store_name || parts[0]) + ' · ' + parts[1];
+    } catch (error) {
+      $('storeMessage').textContent = '保存默认店铺失败：' + displayError(error);
+    }
+  });
+
+  if (sessionStorage.getItem(SESSION_KEY)) {
+    connect(true);
+  }
+})();
+</script>
+</body>
+</html>
