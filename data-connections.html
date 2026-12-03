@@ -184,6 +184,7 @@ button.primary{background:#2c628e;border-color:#2c628e;color:#fff}button:hover{f
     if (lingxing.status === 'fulfilled') {
       const body = lingxing.value;
       stores = Array.isArray(body.stores) ? body.stores : [];
+      $('storeChoice').disabled = false;
       $('storeCount').textContent = String(stores.filter(item => item.enabled).length) + ' 个可用 / ' + String(stores.length) + ' 个记录';
       $('storeChoice').replaceChildren(new Option('请选择店铺', ''));
       for (const store of stores) {
@@ -203,6 +204,7 @@ button.primary{background:#2c628e;border-color:#2c628e;color:#fff}button:hover{f
       $('saveStoreBtn').disabled = !connected || !$('storeChoice').value;
     } else {
       stores = [];
+      $('storeChoice').disabled = true;
       $('storeChoice').replaceChildren(new Option('领星读取失败', ''));
       $('storeCount').textContent = '读取失败';
       $('lingxingState').textContent = '连接失败';
@@ -267,6 +269,9 @@ button.primary{background:#2c628e;border-color:#2c628e;color:#fff}button:hover{f
     setConnectionState('尚未连接', 'warn');
     $('lingxingState').textContent = '尚未检查';
     $('feishuState').textContent = '尚未检查';
+    $('storeChoice').disabled = true;
+    $('storeChoice').replaceChildren(new Option('请先连接并读取领星店铺', ''));
+    $('storeCount').textContent = '尚未读取';
     setPill('lingxingPill', '待检查', '');
     setPill('feishuPill', '待检查', '');
     $('connectMessage').textContent = '已断开本机 Agent。';
