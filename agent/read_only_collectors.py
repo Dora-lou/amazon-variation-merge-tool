@@ -1266,8 +1266,10 @@ def collect_feishu_connection_status(lark_bin: str | None) -> dict:
             result["status"] = "partial"
             result["error"] = f"飞书账号已授权，但知识库「{DEFAULT_KNOWLEDGE_BASE}」无法唯一定位"
     except CollectionError as exc:
+        result["status"] = "partial" if result["authenticated"] else "error"
         result["error"] = str(exc)
     except (KeyError, TypeError, ValueError, json.JSONDecodeError) as exc:
+        result["status"] = "partial" if result["authenticated"] else "error"
         result["error"] = f"飞书连接检查返回格式无效：{type(exc).__name__}"
     return result
 
