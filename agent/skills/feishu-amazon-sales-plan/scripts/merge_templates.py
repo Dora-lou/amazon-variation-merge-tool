@@ -78,7 +78,7 @@ def copy_sheet(source, target_workbook):
 
     target.sheet_format = copy(source.sheet_format)
     target.sheet_properties = copy(source.sheet_properties)
-    target.sheet_view = copy(source.sheet_view)
+    target.views = copy(source.views)
     target.page_margins = copy(source.page_margins)
     target.page_setup = copy(source.page_setup)
     target.print_options = copy(source.print_options)
