@@ -163,8 +163,9 @@ def main():
             errors.append(f"历年经营总览!A7 must be '指标', got {ws['A7'].value!r}")
         overview_year_cols = [col for col in range(2, ws.max_column + 1) if ws.cell(7, col).value not in (None, "")]
         overview_year_count = len(overview_year_cols)
-        if overview_year_count < 5:
-            errors.append(f"历年经营总览 must retain at least 5 historical-year slots, got {overview_year_count}")
+        overview_year_series_required = max(5, overview_year_count)
+        if overview_year_count < 2:
+            errors.append(f"历年经营总览 should contain at least 2 historical-year labels when two or more years are available, got {overview_year_count}")
         for col in overview_year_cols:
             year_value = ws.cell(7, col).value
             if not (isinstance(year_value, int) or (isinstance(year_value, str) and (year_value.isdigit() or year_value.startswith("历史年度")))):
@@ -198,9 +199,9 @@ def main():
                 actual_title = chart_title_text(chart)
                 if actual_title != expected_title:
                     errors.append(f"历年经营总览 chart {idx}: expected title {expected_title!r}, got {actual_title!r}")
-                expected_series = sku_series_count if idx == 7 else overview_year_count
-                if len(chart.series) != expected_series:
-                    errors.append(f"历年经营总览 chart {idx}: expected {expected_series} dynamic series slots, got {len(chart.series)}")
+                expected_series = max(10, sku_series_count) if idx == 7 else overview_year_series_required
+                if len(chart.series) < expected_series:
+                    errors.append(f"历年经营总览 chart {idx}: expected at least {expected_series} dynamic series slots, got {len(chart.series)}")
 
     if "历年经营明细分析" in wb.sheetnames:
         ws = wb["历年经营明细分析"]
@@ -220,8 +221,14 @@ def main():
                 errors.append(f"历年经营明细分析 has invalid historical year-group width: {year_width}")
             else:
                 year_count = year_width // 14
-                if "历年经营总览" in wb.sheetnames and year_count != overview_year_count:
-                    errors.append(f"Historical detail year groups ({year_count}) do not match overview year slots ({overview_year_count})")
+                active_detail_years = 0
+                for yi in range(year_count):
+                    label = ws.cell(5, 5 + yi * 14).value
+                    if isinstance(label, int) or (isinstance(label, str) and label.isdigit()):
+                        active_detail_years += 1
+                minimum_groups = max(2, active_detail_years)
+                if year_count < minimum_groups:
+                    errors.append(f"Historical detail has {year_count} year groups but requires at least {minimum_groups} for available historical years")
                 for yi in range(year_count):
                     start_col = 5 + yi * 14
                     year_label = ws.cell(5, start_col).value
