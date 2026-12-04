@@ -712,7 +712,9 @@
         "历年经营明细分析"
       ],
       "merge_into_base_after_sheet": "月度复盘与补量折扣"
-    }
+    },
+    "merge_script": "agent/skills/feishu-amazon-sales-plan/scripts/merge_templates.py",
+    "validation_script": "agent/skills/feishu-amazon-sales-plan/scripts/validate_output.py"
   },
   "contract_scope": "默认七表合同；前五表来自基础母版，后两表来自历史分析补充母版。用户明确授权的本次例外优先；合同内历史年份、SKU行和异常事件行可动态扩展。"
 }
