@@ -9,6 +9,8 @@
 - Added anomaly screening for stockouts, SKU substitution, promotions, pricing, ads, conversion, profit, refunds, listing/cart, variation, and supply-chain events.
 - Added dynamic historical-year and SKU-series expansion rules.
 - Updated the workbook contract and machine-readable schema to 1.6.
+- Added `scripts/merge_templates.py` to combine the five-sheet base and two-sheet historical supplement while preserving charts, styles, tables, and original base-sheet values.
+- Added GitHub Actions regression coverage for the merge and workbook structure.
 - Updated `scripts/validate_output.py` to validate seven sheets, chart titles/series, year groups, monthly notes, anomaly headers, source-ledger headers, and key formatting.
 
 ### Important data rules
