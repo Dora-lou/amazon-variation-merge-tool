@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import json
+import subprocess
+import sys
+import tempfile
 import unittest
 from pathlib import Path
 
@@ -176,6 +179,52 @@ class HistoricalSalesPlanTemplateTests(unittest.TestCase):
         self.assertEqual((detail.max_row, detail.max_column), (148, 37))
         self.assertEqual(len(detail.merged_cells.ranges), 56)
         self.assertEqual(len(ws.merged_cells.ranges), 11)
+
+    def test_merge_script_builds_valid_seven_sheet_workbook(self) -> None:
+        merge_script = SKILL_ROOT / "scripts" / "merge_templates.py"
+        with tempfile.TemporaryDirectory() as tmp:
+            output = Path(tmp) / "merged-sales-plan.xlsx"
+            result = subprocess.run(
+                [
+                    sys.executable,
+                    str(merge_script),
+                    "--base",
+                    str(BASE_TEMPLATE),
+                    "--history",
+                    str(HISTORY_TEMPLATE),
+                    "--output",
+                    str(output),
+                ],
+                check=True,
+                capture_output=True,
+                text=True,
+            )
+            self.assertIn("MERGED TEMPLATE PASSED", result.stdout)
+            merged = load_workbook(output, data_only=False)
+            self.assertEqual(merged.sheetnames, BASE_SHEETS + HISTORY_SHEETS)
+            self.assertEqual(len(merged["历年经营总览"]._charts), 7)
+            self.assertEqual(
+                [chart_title_text(chart) for chart in merged["历年经营总览"]._charts],
+                HISTORY_CHART_TITLES,
+            )
+            self.assertEqual((merged["历年经营明细分析"].max_row,
+                              merged["历年经营明细分析"].max_column), (148, 37))
+            for sheet_name in BASE_SHEETS:
+                source = self.base_wb[sheet_name]
+                result_sheet = merged[sheet_name]
+                self.assertEqual(result_sheet.max_row, source.max_row)
+                self.assertEqual(result_sheet.max_column, source.max_column)
+                self.assertEqual(
+                    sorted(str(item) for item in result_sheet.merged_cells.ranges),
+                    sorted(str(item) for item in source.merged_cells.ranges),
+                )
+                for row in source.iter_rows():
+                    for cell in row:
+                        self.assertEqual(
+                            result_sheet.cell(cell.row, cell.column).value,
+                            cell.value,
+                            f"Base sheet value changed: {sheet_name}!{cell.coordinate}",
+                        )
 
 
 if __name__ == "__main__":
