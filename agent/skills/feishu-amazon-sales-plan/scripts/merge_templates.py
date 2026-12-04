@@ -8,6 +8,7 @@ from copy import copy
 from pathlib import Path
 
 from openpyxl import load_workbook
+from openpyxl.worksheet.table import Table
 
 
 BASE_SHEETS = [
@@ -99,9 +100,48 @@ def copy_sheet(source, target_workbook):
     if source.col_breaks is not None:
         target.col_breaks = copy(source.col_breaks)
 
+    existing_table_ids = [
+        table.id
+        for worksheet in target_workbook.worksheets
+        for table in worksheet.tables.values()
+    ]
+    next_table_id = max(existing_table_ids, default=0) + 1
     for table in source.tables.values():
-        copied_table = copy(table)
-        copied_table.displayName = f"History_{table.displayName}"
+        copied_table = Table(
+            displayName=f"History_{table.displayName}",
+            ref=table.ref,
+        )
+        copied_table.id = next_table_id
+        copied_table.name = copied_table.displayName
+        next_table_id += 1
+        for attribute in (
+            "comment",
+            "tableType",
+            "headerRowCount",
+            "insertRow",
+            "insertRowShift",
+            "totalsRowCount",
+            "totalsRowShown",
+            "published",
+            "headerRowDxfId",
+            "dataDxfId",
+            "totalsRowDxfId",
+            "headerRowBorderDxfId",
+            "tableBorderDxfId",
+            "totalsRowBorderDxfId",
+            "headerRowCellStyle",
+            "dataCellStyle",
+            "totalsRowCellStyle",
+            "connectionId",
+        ):
+            setattr(copied_table, attribute, getattr(table, attribute))
+        if table.autoFilter is not None:
+            copied_table.autoFilter = copy(table.autoFilter)
+        if table.sortState is not None:
+            copied_table.sortState = copy(table.sortState)
+        copied_table.tableColumns = [copy(column) for column in table.tableColumns]
+        if table.tableStyleInfo is not None:
+            copied_table.tableStyleInfo = copy(table.tableStyleInfo)
         target.add_table(copied_table)
 
     for chart in source._charts:
