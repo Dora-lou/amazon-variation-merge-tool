@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.5",
+  "contract_version": "1.6",
   "source": "固定母版由GitHub main维护，Codex全局Hook同步后从本地Skill安装目录读取",
   "target": "飞书原生电子表格",
   "fixed_sheet_order": [
@@ -431,7 +431,36 @@
         "历史年份取计划年度之前实际可获取年份",
         "不以同比作为主要分析目的",
         "图表系列按可用历史年份动态扩展"
-      ]
+      ],
+      "default_year_slots": 5,
+      "trend_data_source_rows": {
+        "monthly_units": 105,
+        "monthly_revenue": 120,
+        "monthly_ad_spend": 135,
+        "monthly_settlement_profit": 150,
+        "monthly_tacos": 165,
+        "monthly_cvr": 180,
+        "monthly_average_price": 195,
+        "sku_mix": 210
+      },
+      "sku_mix_default_slots": 10,
+      "sku_mix_slots_expandable": true,
+      "chart_titles": [
+        "月度销量趋势（件）",
+        "月度销售额趋势（USD）",
+        "月度广告花费趋势（USD）",
+        "月度结算利润趋势（USD）",
+        "月度TACOS趋势",
+        "月度CVR趋势",
+        "各子项/颜色月度销量结构"
+      ],
+      "non_chart_data_tables": [
+        "月度平均售价（USD）"
+      ],
+      "chart_series_default": {
+        "annual_trends": 5,
+        "sku_mix": 10
+      }
     },
     "历年经营明细分析": {
       "purpose": "按月份、SKU/颜色分析历史经营表现、识别异常并形成计划年度销量与备货依据",
@@ -534,7 +563,102 @@
       "raw_data_grain": "每个店铺/站点/父ASIN/子SKU/年份/月度组合一行",
       "historical_actual_immutable": true,
       "adjusted_demand_baseline_separate": true,
-      "confidence_required": true
+      "confidence_required": true,
+      "default_year_group_count": 2,
+      "dynamic_year_group_width": 14,
+      "dynamic_year_groups": true,
+      "year_group_insert_position": "After last historical year group and before 异常标签 analysis columns",
+      "default_analysis_start_column": 33,
+      "default_max_column": 37,
+      "default_sku_rows_per_month": 6,
+      "dynamic_sku_rows_per_month": true,
+      "month_group_layout": {
+        "months": 12,
+        "sku_rows": 6,
+        "monthly_total_row": true,
+        "anomaly_note_row": true,
+        "planning_implication_row": true
+      },
+      "default_month_group_rows": {
+        "1": {
+          "start": 7,
+          "total": 13,
+          "anomaly": 14,
+          "planning": 15
+        },
+        "2": {
+          "start": 16,
+          "total": 22,
+          "anomaly": 23,
+          "planning": 24
+        },
+        "3": {
+          "start": 25,
+          "total": 31,
+          "anomaly": 32,
+          "planning": 33
+        },
+        "4": {
+          "start": 34,
+          "total": 40,
+          "anomaly": 41,
+          "planning": 42
+        },
+        "5": {
+          "start": 43,
+          "total": 49,
+          "anomaly": 50,
+          "planning": 51
+        },
+        "6": {
+          "start": 52,
+          "total": 58,
+          "anomaly": 59,
+          "planning": 60
+        },
+        "7": {
+          "start": 61,
+          "total": 67,
+          "anomaly": 68,
+          "planning": 69
+        },
+        "8": {
+          "start": 70,
+          "total": 76,
+          "anomaly": 77,
+          "planning": 78
+        },
+        "9": {
+          "start": 79,
+          "total": 85,
+          "anomaly": 86,
+          "planning": 87
+        },
+        "10": {
+          "start": 88,
+          "total": 94,
+          "anomaly": 95,
+          "planning": 96
+        },
+        "11": {
+          "start": 97,
+          "total": 103,
+          "anomaly": 104,
+          "planning": 105
+        },
+        "12": {
+          "start": 106,
+          "total": 112,
+          "anomaly": 113,
+          "planning": 114
+        }
+      },
+      "anomaly_event_header_row": 120,
+      "source_ledger_header_row": 146,
+      "source_ledger_grain": "One row per store/site/parent ASIN/child SKU/year/month",
+      "historical_year_group_count_default": 2,
+      "historical_year_group_count_expandable": true,
+      "analysis_columns_default_start": 33
     }
   },
   "style_palette": {
@@ -573,7 +697,7 @@
     "historical_actual_sales": "immutable source value; never overwritten by adjusted demand estimate",
     "historical_adjusted_demand": "separate, evidence-backed reference with method, range and confidence; never overwrite actual sales"
   },
-  "template_authority": "The base template defines the first five operational sheets. The supplemental historical-analysis template defines the final two sheets and seven fixed charts. Codex must merge them in the exact seven-sheet order; preserve all original five sheets.",
+  "template_authority": "The base template defines the first five operational sheets. The supplemental historical-analysis template defines the final two sheets and seven fixed charts. The overview has five default historical-year slots and ten SKU-mix slots; the detail sheet has two default 14-column year groups, six SKU rows per month, and analysis columns beginning at AG. Extend year groups by 14 columns before analysis columns and expand chart series/data ranges when limits are exceeded. Codex must merge the two templates in the exact seven-sheet order while preserving original five sheets.",
   "template_file": {
     "path": "agent/skills/feishu-amazon-sales-plan/template/sales-plan-master.xlsx",
     "raw_url": "https://raw.githubusercontent.com/Dora-lou/amazon-variation-merge-tool/main/agent/skills/feishu-amazon-sales-plan/template/sales-plan-master.xlsx",
