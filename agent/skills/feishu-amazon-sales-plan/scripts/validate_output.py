@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate a Feishu sales-plan workbook exported to .xlsx against the fixed 5-sheet contract."""
+"""Validate a Feishu sales-plan workbook exported to .xlsx against the fixed 7-sheet contract."""
 from __future__ import annotations
 
 import argparse
@@ -8,12 +8,19 @@ import sys
 from pathlib import Path
 from openpyxl import load_workbook
 
-SHEETS = ["销售计划", "库存统计", "利润测算", "竞对分析", "月度复盘与补量折扣"]
+SHEETS = ["销售计划", "库存统计", "利润测算", "竞对分析", "月度复盘与补量折扣", "历年经营总览", "历年经营明细分析"]
 INVENTORY_HEADERS = ["产品名称", "ASIN", "MSKU", "FNSKU", "FBA可售", "FBA待调仓", "FBA实际在途", "AWD可用", "AWD标发在途", "规划总库存", "库存日期", "来源/口径"]
 PROFIT_HEADERS = ["ASIN", "FNSKU", "产品名称", "产品成本 USD", "FBA配送费 USD", "其他固定成本 USD", "平台佣金率", "其他售价计提率", "售价 USD", "默认TACOS", "退货率", "仓储率", "固定成本 USD", "公式估算单件净利 USD", "公式估算单件利润率", "阶段广告费 USD", "成本状态", "数据来源/假设"]
 COMPETITOR_HEADERS = ["竞对ASIN", "品牌", "商品标题（原文）", None, None, None, None, "四月合计", None, None, None, None, "可比性/说明"]
 REVIEW_HEADERS = ["ASIN", "产品名称", "所选月计划销量", "所选月实际销量", "差值（实际−计划；负数=未达）", "待完成目标量", "售价 USD", "原价单件净利 USD", "折后售价 USD", "折后单件净利 USD", "折后预计总利润 USD", "前期未完成量", "本月补量参考（不叠加）", "库存余量（正式计划）", "成本状态", "计划/实际状态"]
 ERROR_TOKENS = ("#REF!", "#VALUE!", "#DIV/0!", "#NAME?", "#N/A")
+HISTORY_KPI_HEADERS = ["指标", "历史年度1", "历史年度2", "历史年度3", "历史年度4", "历史年度5"]
+HISTORY_KPI_METRICS = ["销量（件）", "销售额（USD）", "平均售价（USD）", "Sessions", "CVR（销量/Sessions）", "广告花费（USD）", "广告销售额（USD）", "TACOS", "ACOS", "结算利润（USD）", "结算利润率", "退款金额（USD）", "退款件数率"]
+HISTORY_YEAR_METRICS = ["销量（件）", "销售额（USD）", "平均售价（USD）", "Sessions", "CVR（销量/Sessions）", "广告花费（USD）", "广告销售额（USD）", "TACOS", "ACOS", "结算利润（USD）", "结算利润率", "退款金额（USD）", "退款件数率", "断货天数"]
+HISTORY_BASE_HEADERS = ["月份", "子项/颜色", "子ASIN", "SKU唯一键（MSKU优先）"]
+HISTORY_ANALYSIS_HEADERS = ["异常标签", "事实/数据证据", "原因判断（已证实/可能/待核实）", "置信度", "对计划年度的启示"]
+HISTORY_ANOMALY_HEADERS = ["事件ID", "历史年份", "月份", "子项/颜色", "ASIN/SKU", "异常类型", "异常现象与量化证据", "已证实原因", "可能原因/待核实", "影响范围", "历史销量处理方式", "对计划年度销量的影响", "对SKU配比/备货的影响", "置信度", "数据来源/缺口"]
+HISTORY_LEDGER_HEADERS = ["年份", "月份", "店铺", "站点", "父ASIN", "子ASIN", "MSKU", "FNSKU", "子项/颜色", "SKU唯一键（MSKU优先）", "销量（件）", "订单量", "销售额（USD）", "Sessions", "广告花费（USD）", "广告销售额（USD）", "结算利润（USD）", "退款金额（USD）", "退款件数", "促销类型", "促销天数", "平均促销价（USD）", "断货天数", "可售天数", "平均售价（USD）", "CVR（销量/Sessions）", "TACOS", "ACOS", "结算利润率", "退款件数率", "Listing/购物车异常", "数据完整性", "数据来源/备注"]
 
 def month_count(start: str, end: str) -> int:
     sy, sm = map(int, start.split("-"))
@@ -122,6 +129,72 @@ def main():
             errors.append(f"月度复盘与补量折扣 must have exactly 16 columns, got {ws.max_column}")
         check_header(ws, 6, REVIEW_HEADERS, errors)
 
+
+    if "历年经营总览" in wb.sheetnames:
+        ws = wb["历年经营总览"]
+        if len(ws._charts) != 7:
+            errors.append(f"历年经营总览 must contain exactly 7 contract charts, got {len(ws._charts)}")
+        if ws["A7"].value != "指标":
+            errors.append(f"历年经营总览!A7 must be '指标', got {ws['A7'].value!r}")
+        check_header(ws, 7, HISTORY_KPI_HEADERS, errors)
+        for row, expected in enumerate(HISTORY_KPI_METRICS, 8):
+            if ws.cell(row, 1).value != expected:
+                errors.append(f"历年经营总览!A{row}: expected {expected!r}, got {ws.cell(row,1).value!r}")
+        expected_chart_tables = {
+            105: "月度销量（件）",
+            120: "月度销售额（USD）",
+            135: "月度广告花费（USD）",
+            150: "月度结算利润（USD）",
+            165: "月度TACOS",
+            180: "月度CVR",
+            195: "月度平均售价（USD）",
+            210: "所选历史年度：各子项/颜色月度销量结构（SKU系列按实际数量扩展）",
+        }
+        for row, expected in expected_chart_tables.items():
+            if ws.cell(row, 1).value != expected:
+                errors.append(f"历年经营总览!A{row}: expected chart source label {expected!r}, got {ws.cell(row,1).value!r}")
+
+    if "历年经营明细分析" in wb.sheetnames:
+        ws = wb["历年经营明细分析"]
+        for col, expected in enumerate(HISTORY_BASE_HEADERS, 1):
+            if ws.cell(5, col).value != expected:
+                errors.append(f"历年经营明细分析!{ws.cell(5,col).coordinate}: expected {expected!r}, got {ws.cell(5,col).value!r}")
+        analysis_start = None
+        for col in range(5, ws.max_column + 1):
+            if ws.cell(5, col).value == "异常标签":
+                analysis_start = col
+                break
+        if analysis_start is None:
+            errors.append("历年经营明细分析 has no 异常标签 analysis column")
+        else:
+            year_width = analysis_start - 5
+            if year_width < 28 or year_width % 14 != 0:
+                errors.append(f"历年经营明细分析 has invalid historical year-group width: {year_width}")
+            else:
+                year_count = year_width // 14
+                for yi in range(year_count):
+                    start_col = 5 + yi * 14
+                    if ws.cell(5, start_col).value in (None, ""):
+                        errors.append(f"历年经营明细分析 missing historical year label at {ws.cell(5,start_col).coordinate}")
+                    for off, expected in enumerate(HISTORY_YEAR_METRICS):
+                        actual = ws.cell(6, start_col + off).value
+                        if actual != expected:
+                            errors.append(f"历年经营明细分析!{ws.cell(6,start_col+off).coordinate}: expected {expected!r}, got {actual!r}")
+            for off, expected in enumerate(HISTORY_ANALYSIS_HEADERS):
+                actual = ws.cell(5, analysis_start + off).value
+                if actual != expected:
+                    errors.append(f"历年经营明细分析!{ws.cell(5,analysis_start+off).coordinate}: expected {expected!r}, got {actual!r}")
+        check_header(ws, 120, HISTORY_ANOMALY_HEADERS, errors)
+        check_header(ws, 146, HISTORY_LEDGER_HEADERS, errors)
+        if not str(ws["A119"].value or "").startswith("关键异常事件清单"):
+            errors.append("历年经营明细分析!A119 missing key anomaly-event section title")
+        if not str(ws["A145"].value or "").startswith("历史经营数据底稿"):
+            errors.append("历年经营明细分析!A145 missing historical source-ledger title")
+        if ws["A7"].value != 1:
+            errors.append(f"历年经营明细分析!A7 must start the January group with 1, got {ws['A7'].value!r}")
+        if ws["B13"].value != "月度合计":
+            errors.append(f"历年经营明细分析!B13 must contain the January total row label, got {ws['B13'].value!r}")
+
     expected_asins = {x.strip().upper() for x in args.expected_asins.split(",") if x.strip()}
     if expected_asins:
         checks = [
@@ -158,6 +231,8 @@ def main():
             ("利润测算", "A3", "D9EAF7"),
             ("竞对分析", "A3", "D9EAF7"),
             ("月度复盘与补量折扣", "A6", "D9EAF7"),
+            ("历年经营总览", "A7", "D9EAF7"),
+            ("历年经营明细分析", "A6", "D9EAF7"),
             ("销售计划", "G14", "EAF3FB"),
             ("销售计划", "E14", "E2F0D9"),
         ]
