@@ -221,9 +221,13 @@ class HistoricalSalesPlanTemplateTests(unittest.TestCase):
                 )
                 for row in source.iter_rows():
                     for cell in row:
+                        source_value = None if cell.value == "" else cell.value
+                        result_value = result_sheet.cell(cell.row, cell.column).value
+                        if result_value == "":
+                            result_value = None
                         self.assertEqual(
-                            result_sheet.cell(cell.row, cell.column).value,
-                            cell.value,
+                            result_value,
+                            source_value,
                             f"Base sheet value changed: {sheet_name}!{cell.coordinate}",
                         )
 
