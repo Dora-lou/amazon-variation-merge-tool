@@ -161,10 +161,19 @@ def main():
             errors.append(f"历年经营总览 must contain exactly 7 contract charts, got {len(ws._charts)}")
         if ws["A7"].value != "指标":
             errors.append(f"历年经营总览!A7 must be '指标', got {ws['A7'].value!r}")
-        for col in range(2, 7):
+        overview_year_cols = [col for col in range(2, ws.max_column + 1) if ws.cell(7, col).value not in (None, "")]
+        overview_year_count = len(overview_year_cols)
+        if overview_year_count < 5:
+            errors.append(f"历年经营总览 must retain at least 5 historical-year slots, got {overview_year_count}")
+        for col in overview_year_cols:
             year_value = ws.cell(7, col).value
-            if year_value not in (None, "") and not (isinstance(year_value, int) or (isinstance(year_value, str) and (year_value.isdigit() or year_value.startswith("历史年度")))):
-                errors.append(f"历年经营总览!{ws.cell(7,col).coordinate} must contain a historical year label or be blank, got {year_value!r}")
+            if not (isinstance(year_value, int) or (isinstance(year_value, str) and (year_value.isdigit() or year_value.startswith("历史年度")))):
+                errors.append(f"历年经营总览!{ws.cell(7,col).coordinate} must contain a historical year label, got {year_value!r}")
+        for header_row in [106, 121, 136, 151, 166, 181, 196]:
+            table_years = [ws.cell(header_row, col).value for col in overview_year_cols]
+            kpi_years = [ws.cell(7, col).value for col in overview_year_cols]
+            if table_years != kpi_years:
+                errors.append(f"历年经营总览 row {header_row} historical-year headers do not match KPI years")
         for row, expected in enumerate(HISTORY_KPI_METRICS, 8):
             if ws.cell(row, 1).value != expected:
                 errors.append(f"历年经营总览!A{row}: expected {expected!r}, got {ws.cell(row,1).value!r}")
@@ -182,13 +191,16 @@ def main():
             if ws.cell(row, 1).value != expected:
                 errors.append(f"历年经营总览!A{row}: expected data-table label {expected!r}, got {ws.cell(row,1).value!r}")
         if len(ws._charts) == 7:
+            sku_series_count = sum(1 for col in range(2, ws.max_column + 1) if ws.cell(211, col).value not in (None, ""))
+            if sku_series_count < 10:
+                errors.append(f"历年经营总览 must retain at least 10 SKU/colour series slots, got {sku_series_count}")
             for idx, (chart, expected_title) in enumerate(zip(ws._charts, HISTORY_CHART_TITLES), 1):
                 actual_title = chart_title_text(chart)
                 if actual_title != expected_title:
                     errors.append(f"历年经营总览 chart {idx}: expected title {expected_title!r}, got {actual_title!r}")
-                expected_series = 10 if idx == 7 else 5
+                expected_series = sku_series_count if idx == 7 else overview_year_count
                 if len(chart.series) != expected_series:
-                    errors.append(f"历年经营总览 chart {idx}: expected {expected_series} series slots, got {len(chart.series)}")
+                    errors.append(f"历年经营总览 chart {idx}: expected {expected_series} dynamic series slots, got {len(chart.series)}")
 
     if "历年经营明细分析" in wb.sheetnames:
         ws = wb["历年经营明细分析"]
@@ -208,6 +220,8 @@ def main():
                 errors.append(f"历年经营明细分析 has invalid historical year-group width: {year_width}")
             else:
                 year_count = year_width // 14
+                if "历年经营总览" in wb.sheetnames and year_count != overview_year_count:
+                    errors.append(f"Historical detail year groups ({year_count}) do not match overview year slots ({overview_year_count})")
                 for yi in range(year_count):
                     start_col = 5 + yi * 14
                     year_label = ws.cell(5, start_col).value
