@@ -418,5 +418,6 @@
     "branch": "main",
     "fetch_each_run": false,
     "user_upload_each_run": false
-  }
+  },
+  "contract_scope": "默认合同；用户明确授权的本次 Sheet、布局、格式或公式变更优先。例外不自动更改母版；默认验证器对例外不适用，应按授权范围和未变更合同逐项验收。"
 }
