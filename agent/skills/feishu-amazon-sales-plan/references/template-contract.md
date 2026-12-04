@@ -16,7 +16,7 @@
 - 基础母版 Raw 地址：`https://raw.githubusercontent.com/Dora-lou/amazon-variation-merge-tool/main/agent/skills/feishu-amazon-sales-plan/template/sales-plan-master.xlsx`
 - 补充母版 Raw 地址：`https://raw.githubusercontent.com/Dora-lou/amazon-variation-merge-tool/main/agent/skills/feishu-amazon-sales-plan/template/historical-analysis-template.xlsx`
 
-每次任务必须从 GitHub main 获取最新 Skill、基础母版、历史分析补充母版、JSON 合同、Markdown 合同、计算规则和校验脚本，并记录 commit SHA。将补充母版中的两张历史分析表追加到基础母版后，生成七表工作簿。不得要求用户重复上传。GitHub 文件无法读取时停止任务并报告，不得使用来源不明的本地副本代替。
+每次任务必须从 GitHub main 获取最新 Skill、基础母版、历史分析补充母版、JSON 合同、Markdown 合同、计算规则、`scripts/merge_templates.py` 和 `scripts/validate_output.py`，并记录 commit SHA。新建工作簿必须运行 `merge_templates.py` 合并两份母版，并回读确认七表顺序及七张图表；不得手工重建图表或要求用户重复上传。GitHub 文件无法读取时停止任务并报告，不得使用来源不明的本地副本代替。
 
 
 ## 用户明确指令与默认合同的适用范围
