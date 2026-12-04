@@ -13,7 +13,7 @@ description: 为 Amazon 产品创建和维护飞书原生销售计划，结合�
 
 > **严格执行，不得自由发挥。** 本 Skill 的任务是按固定合同填充数据，不是让 Codex 重新设计表格。Codex 不得自行设计、优化、简化、补充或改写任何表格结构；不得以“更清晰”“更专业”“方便分析”为理由改变表头、字段顺序、说明文字、行列布局、合并、颜色、字体、边框、数字格式、冻结窗格、数据验证、条件格式或公式。合同未定义且无法从现有规则确定的事项，保留空白并在执行报告说明，不得自行发明字段或结构。
 
-**GitHub main 是唯一 Skill 来源：** 全局 `UserPromptSubmit` Hook 在相关任务提交时按注册表核对并同步 `Dora-lou/amazon-variation-merge-tool` 的 `main` 分支。任务只从当前已安装的 `feishu-amazon-sales-plan` 目录读取本文件、`template/sales-plan-master.xlsx`、`template/historical-analysis-template.xlsx`、schema、references 和校验脚本。Hook 报告失败、冲突或本地未提交修改时，停止任务并明确提示，不得使用历史上下文或旧副本继续。不得在任务内另行下载 Raw 文件或 ZIP。
+**GitHub main 是唯一 Skill 来源：** 全局 `UserPromptSubmit` Hook 在相关任务提交时按注册表核对并同步 `Dora-lou/amazon-variation-merge-tool` 的 `main` 分支。任务只从当前已安装的 `feishu-amazon-sales-plan` 目录读取本文件、`template/sales-plan-master.xlsx`、`template/historical-analysis-template.xlsx`、schema、references、`scripts/merge_templates.py` 和校验脚本。Hook 报告失败、冲突或本地未提交修改时，停止任务并明确提示，不得使用历史上下文或旧副本继续。不得在任务内另行下载 Raw 文件或 ZIP。
 
 **模板唯一来源与优先级：**
 1. `template/sales-plan-master.xlsx`：GitHub 基础母版，提供原有五张经营计划表的布局与样式。
@@ -22,7 +22,7 @@ description: 为 Amazon 产品创建和维护飞书原生销售计划，结合�
 4. `references/template-contract.md` 与 `references/historical-analysis.md`：人类可读的结构、历史分析与验收合同。
 5. 本文件与 `references/calculation-rules.md`：业务预测、库存、利润和备货规则。
 
-`sales-plan-master.xlsx` 与 `historical-analysis-template.xlsx` 均由 GitHub main 维护并经 Hook 同步到本地；前者提供原有五表，后者提供两张历史分析表。每次新建计划时按合同将补充表追加到基础母版，不得要求用户重复上传。合同没有记录的格式细节不得凭空声称完全复刻；应报告待补齐的合同细节，不得自由设计。
+`sales-plan-master.xlsx` 与 `historical-analysis-template.xlsx` 均由 GitHub main 维护并经 Hook 同步到本地；前者提供原有五表，后者提供两张历史分析表。每次新建计划时必须运行 `scripts/merge_templates.py`，将补充母版中的两张表追加到基础母版；脚本会回读验证七表顺序和图表数量。不得手工重建图表或要求用户重复上传。合同没有记录的格式细节不得凭空声称完全复刻；应报告待补齐的合同细节，不得自由设计。
 
 未有用户明确例外时，默认七表规则优先；表头/布局以 JSON 合同为准；公式计算口径以 calculation-rules.md 和本文件业务规则为准。用户明确指定的操作范围优先；默认合同自身存在实质冲突时，先核查来源并报告，不能擅自覆盖已确认业务数据。
 
@@ -460,13 +460,13 @@ FBA 直发与国内→AWD路线分别计算。FBA 领星预计到货日期优先
 
 ## 八、执行和验收
 
-1. 读取本 Skill、`references/template-contract.md`、`references/historical-analysis.md`、`schema/template-contract.json` 和 `references/calculation-rules.md`；读取基础母版与历史分析补充母版，不得凭模型记忆自行设计表格。
+1. 读取本 Skill、`references/template-contract.md`、`references/historical-analysis.md`、`schema/template-contract.json` 和 `references/calculation-rules.md`；读取基础母版、历史分析补充母版、`scripts/merge_templates.py` 与 `scripts/validate_output.py`，不得凭模型记忆自行设计表格。
 2. 读取工作台已经提供的 ASIN、站点、规划月份、库存消化目标、操作模式、目标知识库/表格和补充要求；不得重复询问已有输入。
 3. 自动获取目标产品的 SKU 映射、历年经营数据、库存、售价、成本及可用竞品数据；先完成历史趋势与异常分析，再制定计划年度预测。所有来源、周期、日期和缺口如实记录。
 4. 先完成历年经营分析，区分历史实际、可比需求参考和异常月份；再完成销售预测和市场判断；在 Codex 执行报告中展示保守/基准/乐观情景、依据和置信度。按模板规定填充正式计划区域，历史经营分析按 `references/historical-analysis.md` 写入两张历史分析表；不得把历史异常结论只留在执行报告中。
-5. 按模板固定顺序创建或维护七张合同工作表；历史年份、SKU 行和异常事件按合同动态扩展。月份按工作台开始/结束月份动态生成；SKU和竞品数据行按模板规则扩展。
+5. 新建计划时先运行 `scripts/merge_templates.py --base template/sales-plan-master.xlsx --history template/historical-analysis-template.xlsx --output <工作目录>/sales-plan.xlsx` 生成七表工作簿；更新已有表时先核对现有结构，不得覆盖用户数据。历史年份、SKU 行和异常事件按合同动态扩展。月份按工作台开始/结束月份动态生成；SKU和竞品数据行按模板规则扩展。
 6. 任何新任务开始前清除所有母版产品示例数据；只填本次真实 ASIN、SKU、销量、库存、成本、价格、竞品和日期。
-7. 按七表合同填充原生公式、格式、合并区域、冻结窗格和数据验证；将两张历史分析表从补充母版追加到基础母版。不得新增、删除、重命名或重排合同工作表；不得自行增删列或改表头。
+7. 按七表合同填充原生公式、格式、合并区域、冻结窗格和数据验证；新建工作簿必须由 `scripts/merge_templates.py` 生成，不得手工重建历史图表。不得新增、删除、重命名或重排合同工作表；不得自行增删列或改表头。
 8. 销售计划确认后，按 SKU 做库存时间轴、交期倒推、正常/保守生产建议、FBA/AWD分仓和分批发货建议；模板无法承载的细节放在最终执行报告。
 9. 回读飞书七张表，核对七张 Sheet 名称和顺序、所有表头、月份数量、月度模块宽度、历史年份组、SKU映射、异常分析区、图表数量与引用、公式、样式、合并区域、冻结区域和中文文本。
 10. 校验未通过时不得宣称完成；先修复并重新校验。若因飞书 API/CLI能力限制无法验证某项，明确标为未验证，不得声称通过。
