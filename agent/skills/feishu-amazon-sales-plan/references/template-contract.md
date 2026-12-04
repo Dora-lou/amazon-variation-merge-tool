@@ -1,6 +1,6 @@
 # 销售计划七表模板合约
 
-版本：1.5  
+版本：1.6  
 来源：用户最终确认并修订的 `sales-plan-master.xlsx` + V2.6 新增 `historical-analysis-template.xlsx`  
 目标：飞书原生电子表格  
 本文件与 `schema/template-contract.json` 是销售计划 Skill 的唯一结构标准。
