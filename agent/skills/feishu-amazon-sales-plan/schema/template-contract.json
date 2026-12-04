@@ -1,5 +1,5 @@
 {
-  "contract_version": "1.4",
+  "contract_version": "1.5",
   "source": "固定母版由GitHub main维护，Codex全局Hook同步后从本地Skill安装目录读取",
   "target": "飞书原生电子表格",
   "fixed_sheet_order": [
@@ -7,10 +7,12 @@
     "库存统计",
     "利润测算",
     "竞对分析",
-    "月度复盘与补量折扣"
+    "月度复盘与补量折扣",
+    "历年经营总览",
+    "历年经营明细分析"
   ],
   "hard_rules": {
-    "exact_sheet_count": 5,
+    "exact_sheet_count": 7,
     "allow_extra_sheets": false,
     "allow_delete_or_rename": false,
     "dynamic_planning_months": true,
@@ -30,7 +32,11 @@
     "allowed_dynamic_changes": [
       "planning_month_count_and_labels",
       "sku_data_rows",
-      "qualified_competitor_data_rows"
+      "qualified_competitor_data_rows",
+      "historical_year_group_count_and_labels",
+      "historical_sku_rows",
+      "historical_anomaly_event_rows",
+      "historical_chart_series_and_source_ranges"
     ],
     "prohibited_changes": [
       "sheet_names",
@@ -51,8 +57,8 @@
       "conditional_formatting",
       "extra_sheets",
       "extra_columns",
-      "charts",
-      "dashboards"
+      "charts_outside_historical_overview_contract",
+      "extra_dashboard_sheets"
     ],
     "fetch_latest_github_main_each_run": false,
     "no_local_skill_installation_required": false,
@@ -77,7 +83,13 @@
       "预计余量",
       "库存消化率",
       "库存检查"
-    ]
+    ],
+    "dynamic_historical_year_groups": true,
+    "dynamic_historical_sku_rows": true,
+    "dynamic_anomaly_event_rows": true,
+    "require_history_actual_immutable": true,
+    "require_history_data_ledger": true,
+    "require_history_charts": 7
   },
   "layout": {
     "font": "等线",
@@ -381,6 +393,148 @@
       "minimum_sku_rows": 6,
       "month_selector_cell": "B2",
       "discount_input_cell": "B3"
+    },
+    "历年经营总览": {
+      "purpose": "历史经营趋势与计划年度决策总览；不是单纯年度同比报表",
+      "source_template": "template/historical-analysis-template.xlsx",
+      "fixed_chart_count": 7,
+      "charts": [
+        "月度销量趋势（历史年度对比）",
+        "月度销售额趋势（USD）",
+        "月度广告花费趋势（USD）",
+        "月度结算利润趋势（USD）",
+        "月度TACOS趋势",
+        "月度CVR趋势",
+        "所选历史年度各子项/颜色月度销量结构（堆叠柱状图）"
+      ],
+      "annual_kpi_metrics": [
+        "销量",
+        "销售额",
+        "平均售价",
+        "Sessions",
+        "CVR",
+        "广告花费",
+        "广告销售额",
+        "TACOS",
+        "ACOS",
+        "结算利润",
+        "结算利润率",
+        "退款金额",
+        "退款件数率"
+      ],
+      "dynamic_historical_year_slots": 5,
+      "year_slots_expandable": true,
+      "chart_data_source": "历年经营明细分析.历史经营数据底稿",
+      "missing_data_policy": "未完成月份、缺失字段、接口未返回留空；不得填0",
+      "notes": [
+        "计划年度由工作台输入",
+        "历史年份取计划年度之前实际可获取年份",
+        "不以同比作为主要分析目的",
+        "图表系列按可用历史年份动态扩展"
+      ]
+    },
+    "历年经营明细分析": {
+      "purpose": "按月份、SKU/颜色分析历史经营表现、识别异常并形成计划年度销量与备货依据",
+      "source_template": "template/historical-analysis-template.xlsx",
+      "month_groups": 12,
+      "base_headers": [
+        "月份",
+        "子项/颜色",
+        "子ASIN",
+        "SKU唯一键（MSKU优先）"
+      ],
+      "dynamic_year_group": {
+        "default_slots": 2,
+        "expandable": true,
+        "metrics": [
+          "销量（件）",
+          "销售额（USD）",
+          "平均售价（USD）",
+          "Sessions",
+          "CVR（销量/Sessions）",
+          "广告花费（USD）",
+          "广告销售额（USD）",
+          "TACOS",
+          "ACOS",
+          "结算利润（USD）",
+          "结算利润率",
+          "退款金额（USD）",
+          "退款件数率",
+          "断货天数"
+        ],
+        "metric_count": 14
+      },
+      "analysis_headers": [
+        "异常标签",
+        "事实/数据证据",
+        "原因判断（已证实/可能/待核实）",
+        "置信度",
+        "对计划年度的启示"
+      ],
+      "required_sections": [
+        "月度SKU对比矩阵",
+        "月度合计",
+        "异常现象/证据备注",
+        "计划年度启示",
+        "关键异常事件清单",
+        "历史经营数据底稿"
+      ],
+      "anomaly_event_headers": [
+        "事件ID",
+        "历史年份",
+        "月份",
+        "子项/颜色",
+        "ASIN/SKU",
+        "异常类型",
+        "异常现象与量化证据",
+        "已证实原因",
+        "可能原因/待核实",
+        "影响范围",
+        "历史销量处理方式",
+        "对计划年度销量的影响",
+        "对SKU配比/备货的影响",
+        "置信度",
+        "数据来源/缺口"
+      ],
+      "ledger_headers": [
+        "年份",
+        "月份",
+        "店铺",
+        "站点",
+        "父ASIN",
+        "子ASIN",
+        "MSKU",
+        "FNSKU",
+        "子项/颜色",
+        "SKU唯一键（MSKU优先）",
+        "销量（件）",
+        "订单量",
+        "销售额（USD）",
+        "Sessions",
+        "广告花费（USD）",
+        "广告销售额（USD）",
+        "结算利润（USD）",
+        "退款金额（USD）",
+        "退款件数",
+        "促销类型",
+        "促销天数",
+        "平均促销价（USD）",
+        "断货天数",
+        "可售天数",
+        "平均售价（USD）",
+        "CVR（销量/Sessions）",
+        "TACOS",
+        "ACOS",
+        "结算利润率",
+        "退款件数率",
+        "Listing/购物车异常",
+        "数据完整性",
+        "数据来源/备注"
+      ],
+      "raw_data_grain": "每个店铺/站点/父ASIN/子SKU/年份/月度组合一行",
+      "historical_actual_immutable": true,
+      "adjusted_demand_baseline_separate": true,
+      "confidence_required": true
     }
   },
   "style_palette": {
@@ -409,15 +563,32 @@
     "competitor_median": "MEDIAN(合格竞品该月占比)",
     "competitor_normalized": "该月中位数 / 四个月中位数之和",
     "pending_quantity": "MAX(所选月计划销量 - 实际销量, 0)",
-    "discounted_price": "售价 * (1 - 生效折扣率)"
+    "discounted_price": "售价 * (1 - 生效折扣率)",
+    "historical_average_price": "SUM(月度销售额) / SUM(月度销量); denominator missing or zero => blank",
+    "historical_cvr": "SUM(月度销量) / SUM(Sessions); preserve native Amazon Unit Session Percentage when available and label source",
+    "historical_tacos": "SUM(广告花费) / SUM(总销售额); never average SKU TACOS",
+    "historical_acos": "SUM(广告花费) / SUM(广告销售额); never average SKU ACOS",
+    "historical_settlement_profit_margin": "SUM(领星结算利润) / SUM(总销售额)",
+    "historical_refund_unit_rate": "SUM(退款件数) / SUM(销量), only if source definitions match",
+    "historical_actual_sales": "immutable source value; never overwritten by adjusted demand estimate",
+    "historical_adjusted_demand": "separate, evidence-backed reference with method, range and confidence; never overwrite actual sales"
   },
-  "template_authority": "This contract is the fixed source of truth. Codex must fill data only and must not redesign or approximate the workbook.",
+  "template_authority": "The base template defines the first five operational sheets. The supplemental historical-analysis template defines the final two sheets and seven fixed charts. Codex must merge them in the exact seven-sheet order; preserve all original five sheets.",
   "template_file": {
     "path": "agent/skills/feishu-amazon-sales-plan/template/sales-plan-master.xlsx",
     "raw_url": "https://raw.githubusercontent.com/Dora-lou/amazon-variation-merge-tool/main/agent/skills/feishu-amazon-sales-plan/template/sales-plan-master.xlsx",
     "branch": "main",
     "fetch_each_run": false,
-    "user_upload_each_run": false
+    "user_upload_each_run": false,
+    "supplemental": {
+      "path": "agent/skills/feishu-amazon-sales-plan/template/historical-analysis-template.xlsx",
+      "raw_url": "https://raw.githubusercontent.com/Dora-lou/amazon-variation-merge-tool/main/agent/skills/feishu-amazon-sales-plan/template/historical-analysis-template.xlsx",
+      "sheets": [
+        "历年经营总览",
+        "历年经营明细分析"
+      ],
+      "merge_into_base_after_sheet": "月度复盘与补量折扣"
+    }
   },
-  "contract_scope": "默认合同；用户明确授权的本次 Sheet、布局、格式或公式变更优先。例外不自动更改母版；默认验证器对例外不适用，应按授权范围和未变更合同逐项验收。"
+  "contract_scope": "默认七表合同；前五表来自基础母版，后两表来自历史分析补充母版。用户明确授权的本次例外优先；合同内历史年份、SKU行和异常事件行可动态扩展。"
 }
