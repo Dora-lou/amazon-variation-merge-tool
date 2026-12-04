@@ -195,10 +195,11 @@ class HistoricalSalesPlanTemplateTests(unittest.TestCase):
                     "--output",
                     str(output),
                 ],
-                check=True,
+                check=False,
                 capture_output=True,
                 text=True,
             )
+            self.assertEqual(result.returncode, 0, result.stdout + "\n" + result.stderr)
             self.assertIn("MERGED TEMPLATE PASSED", result.stdout)
             merged = load_workbook(output, data_only=False)
             self.assertEqual(merged.sheetnames, BASE_SHEETS + HISTORY_SHEETS)
