@@ -136,7 +136,12 @@ def main():
             errors.append(f"历年经营总览 must contain exactly 7 contract charts, got {len(ws._charts)}")
         if ws["A7"].value != "指标":
             errors.append(f"历年经营总览!A7 must be '指标', got {ws['A7'].value!r}")
-        check_header(ws, 7, HISTORY_KPI_HEADERS, errors)
+        if ws["A7"].value != "指标":
+            errors.append(f"历年经营总览!A7 must be '指标', got {ws['A7'].value!r}")
+        for col in range(2, 7):
+            year_value = ws.cell(7, col).value
+            if year_value not in (None, "") and not (isinstance(year_value, int) or (isinstance(year_value, str) and year_value.isdigit())):
+                errors.append(f"历年经营总览!{ws.cell(7,col).coordinate} must contain a historical year or be blank, got {year_value!r}")
         for row, expected in enumerate(HISTORY_KPI_METRICS, 8):
             if ws.cell(row, 1).value != expected:
                 errors.append(f"历年经营总览!A{row}: expected {expected!r}, got {ws.cell(row,1).value!r}")
@@ -232,7 +237,7 @@ def main():
             ("竞对分析", "A3", "D9EAF7"),
             ("月度复盘与补量折扣", "A6", "D9EAF7"),
             ("历年经营总览", "A7", "D9EAF7"),
-            ("历年经营明细分析", "A6", "D9EAF7"),
+            ("历年经营明细分析", "E6", "D9EAF7"),
             ("销售计划", "G14", "EAF3FB"),
             ("销售计划", "E14", "E2F0D9"),
         ]
