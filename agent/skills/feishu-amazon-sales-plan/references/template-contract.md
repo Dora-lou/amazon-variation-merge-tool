@@ -1,7 +1,7 @@
 # 销售计划七表模板合约
 
 版本：1.5  
-来源：用户最终确认并修订的 `sales-plan-master.xlsx`  
+来源：用户最终确认并修订的 `sales-plan-master.xlsx` + V2.6 新增 `historical-analysis-template.xlsx`  
 目标：飞书原生电子表格  
 本文件与 `schema/template-contract.json` 是销售计划 Skill 的唯一结构标准。
 
@@ -128,7 +128,7 @@ ASIN｜FNSKU｜产品名称｜产品成本 USD｜FBA配送费 USD｜其他固定
 
 ASIN｜产品名称｜所选月计划销量｜所选月实际销量｜差值（实际−计划；负数=未达）｜待完成目标量｜售价 USD｜原价单件净利 USD｜折后售价 USD｜折后单件净利 USD｜折后预计总利润 USD｜前期未完成量｜本月补量参考（不叠加）｜库存余量（正式计划）｜成本状态｜计划/实际状态
 
-## 4.6 历年经营总览
+### 4.6 历年经营总览
 
 - 结构与图表位置以 `template/historical-analysis-template.xlsx` 为准；基础母版的前五张表不变。
 - 固定保留七张趋势图：月度销量、月度销售额、月度广告花费、月度结算利润、月度TACOS、月度CVR、所选历史年度各子项/颜色月度销量结构。
