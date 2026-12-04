@@ -210,6 +210,15 @@ class HistoricalSalesPlanTemplateTests(unittest.TestCase):
             )
             self.assertEqual((merged["历年经营明细分析"].max_row,
                               merged["历年经营明细分析"].max_column), (148, 37))
+            validator = SKILL_ROOT / "scripts" / "validate_output.py"
+            validation = subprocess.run(
+                [sys.executable, str(validator), "--file", str(output)],
+                check=False,
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(validation.returncode, 0, validation.stdout + "\n" + validation.stderr)
+            self.assertIn("TEMPLATE VALIDATION PASSED", validation.stdout)
             for sheet_name in BASE_SHEETS:
                 source = self.base_wb[sheet_name]
                 result_sheet = merged[sheet_name]
