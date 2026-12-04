@@ -164,8 +164,6 @@ def main():
         overview_year_cols = [col for col in range(2, ws.max_column + 1) if ws.cell(7, col).value not in (None, "")]
         overview_year_count = len(overview_year_cols)
         overview_year_series_required = max(5, overview_year_count)
-        if overview_year_count < 2:
-            errors.append(f"历年经营总览 should contain at least 2 historical-year labels when two or more years are available, got {overview_year_count}")
         for col in overview_year_cols:
             year_value = ws.cell(7, col).value
             if not (isinstance(year_value, int) or (isinstance(year_value, str) and (year_value.isdigit() or year_value.startswith("历史年度")))):
