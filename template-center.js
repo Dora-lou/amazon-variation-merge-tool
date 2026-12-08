@@ -110,10 +110,11 @@ async function upload(){
  if(!productType||!category){status('uploadStatus','请填写 Product Type 和工作台显示名称。','warn');return}
  if(!/\.(xlsx|xlsm)$/i.test(selectedFile.name)){status('uploadStatus','仅支持 .xlsx 和 .xlsm 文件。','error');return}
  if(selectedFile.size>15*1024*1024){status('uploadStatus','单个模板请控制在 15 MB 以内。','error');return}
- const id=slug(productType);if(!id){status('uploadStatus','Product Type 无法生成有效模板编号。','error');return}
+ const marketplace=$('marketplace').value||'US';
+ const id=slug((marketplace==='US'?'':marketplace+'-')+productType);if(!id){status('uploadStatus','Product Type 无法生成有效模板编号。','error');return}
  try{
   const loaded=await fetchZip(),zip=loaded.zip,manifest=loaded.manifest;
-  const existingIndex=manifest.templates.findIndex(item=>String(item.id)===id||String(item.productType||'').toUpperCase()===productType);
+  const existingIndex=manifest.templates.findIndex(item=>(String(item.productType||'').toUpperCase()===productType&&String(item.marketplace||manifest.marketplace||'US').toUpperCase()===marketplace)||String(item.id)===id);
   const existing=existingIndex>=0?manifest.templates[existingIndex]:null;
   if(existing&&!window.confirm('云端已经存在「'+(existing.category||existing.productType)+'」模板。确定要用新文件替换吗？GitHub 会保留旧版本记录。'))return;
   const buffer=await selectedFile.arrayBuffer(),archive=await JSZip.loadAsync(buffer);
@@ -123,7 +124,7 @@ async function upload(){
   if(existing&&existing.path)zip.remove(String(existing.path));
   zip.file(path,buffer,{date:new Date()});
   const now=new Date().toISOString();
-  const entry={id:id,category:category,productType:productType,marketplace:$('marketplace').value||'US',filename:selectedFile.name,path:path,sourceFilename:selectedFile.name,sha256:await hash(buffer),size:selectedFile.size,sheets:sheetCount,notes:$('notes').value.trim(),createdAt:existing&&existing.createdAt?existing.createdAt:now,updatedAt:now,version:existing&&Number(existing.version)?Number(existing.version)+1:1};
+  const entry={id:id,category:category,productType:productType,marketplace:marketplace,filename:selectedFile.name,path:path,sourceFilename:selectedFile.name,sha256:await hash(buffer),size:selectedFile.size,sheets:sheetCount,notes:$('notes').value.trim(),createdAt:existing&&existing.createdAt?existing.createdAt:now,updatedAt:now,version:existing&&Number(existing.version)?Number(existing.version)+1:1};
   if(existingIndex>=0)manifest.templates.splice(existingIndex,1,entry);else manifest.templates.push(entry);
   manifest.version=now;manifest.updatedAt=now;manifest.schemaVersion=1;manifest.marketplace=manifest.marketplace||'US';
   zip.file('manifest.json',JSON.stringify(manifest,null,2)+'\n');
