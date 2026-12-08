@@ -2,6 +2,7 @@
 (function(){
 'use strict';
 const DB_NAME='amazonOpsToolkit', DB_VERSION=3;
+const REMOTE_TEMPLATE_BUNDLE_URL='https://raw.githubusercontent.com/Dora-lou/amazon-variation-merge-tool/main/templates/amazon-template-library.zip?v=20261208-1';
 const $=id=>document.getElementById(id);
 const state={db:null,products:[],templates:[],template:null,templateRecord:null,product:null,editingProductId:null,bulletCount:5,childBullets:{},pendingProductImport:null,productPage:1,pendingBackupFile:null};
 const NS='http://schemas.openxmlformats.org/spreadsheetml/2006/main';
@@ -33,6 +34,23 @@ function openDB(){return new Promise((resolve,reject)=>{
  req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
 })}
 function getAll(store){return new Promise((resolve,reject)=>{const req=state.db.transaction(store,'readonly').objectStore(store).getAll();req.onsuccess=()=>resolve(req.result||[]);req.onerror=()=>reject(req.error)})}
+async function loadRemoteTemplateRecords(){
+ if(typeof JSZip==='undefined')throw new Error('Excel 压缩库未加载，无法读取 GitHub 模板库');
+ const response=await fetch(REMOTE_TEMPLATE_BUNDLE_URL,{cache:'no-store'});
+ if(!response.ok)throw new Error('GitHub 模板包尚未上传或暂时无法访问（HTTP '+response.status+'）');
+ const zip=await JSZip.loadAsync(await response.arrayBuffer()),manifestFile=zip.file('manifest.json');
+ if(!manifestFile)throw new Error('GitHub 模板包缺少 manifest.json');
+ const manifest=JSON.parse(await manifestFile.async('string'));
+ if(!Array.isArray(manifest.templates))throw new Error('GitHub 模板索引格式无效');
+ const records=[];
+ for(const item of manifest.templates){
+  const entry=zip.file(String(item.path||''));
+  if(!entry)throw new Error('GitHub 模板包缺少文件：'+String(item.filename||item.path||''));
+  const blob=await entry.async('blob');
+  records.push({id:'github:'+String(item.id),category:String(item.category||item.productType||''),filename:String(item.filename||item.path),size:blob.size,blob,isRemote:true,updatedAt:manifest.updatedAt||manifest.version||''});
+ }
+ return records;
+}
 function put(store,record){return new Promise((resolve,reject)=>{const tx=state.db.transaction(store,'readwrite');tx.objectStore(store).put(record);tx.oncomplete=()=>resolve(record);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error)})}
 function remove(store,id){return new Promise((resolve,reject)=>{const tx=state.db.transaction(store,'readwrite');tx.objectStore(store).delete(id);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error)})}
 async function refreshAll(){
@@ -42,7 +60,11 @@ async function refreshAll(){
   children:(p.children||[]).map(normalizeChildRecord),
   createdAt:p.createdAt||new Date().toISOString(),updatedAt:p.updatedAt||p.createdAt||new Date().toISOString()
  })).sort((a,b)=>a.parentAsin.localeCompare(b.parentAsin));
- state.templates=(await getAll('templates')).sort((a,b)=>String(b.updatedAt||b.createdAt).localeCompare(String(a.updatedAt||a.createdAt)));
+ const localTemplates=(await getAll('templates')).sort((a,b)=>String(b.updatedAt||b.createdAt).localeCompare(String(a.updatedAt||a.createdAt)));
+ let remoteTemplates=[];state.remoteTemplateError='';
+ try{remoteTemplates=await loadRemoteTemplateRecords()}catch(err){state.remoteTemplateError=err.message}
+ const localCategories=new Set(localTemplates.map(t=>String(t.category||'').trim().toLowerCase()));
+ state.templates=[...localTemplates,...remoteTemplates.filter(t=>!localCategories.has(String(t.category||'').trim().toLowerCase()))];
  if(state.product)state.product=state.products.find(p=>p.id===state.product.id)||null;
  renderTemplates();renderProducts();renderProductOptions();renderTemplateTable();
  if(state.product)renderChildChoices(state.product);
@@ -231,19 +253,24 @@ async function importProductRows(){
  if(!result.groups.length)throw new Error('没有识别到有效商品行');
  state.pendingProductImport={...result,fileName:'粘贴内容'};await saveProductExcelImport();$('productImportText').value='';
 }
-function renderTemplates(){const sel=$('listingTemplateSelect'),prior=sel.value;sel.innerHTML='';addOption(sel,'','请选择已保存的类目模板');for(const t of state.templates)addOption(sel,t.id,t.category+'｜'+t.filename);if(state.templates.some(t=>t.id===prior))sel.value=prior}
+function renderTemplates(){const sel=$('listingTemplateSelect'),prior=sel.value;sel.innerHTML='';addOption(sel,'','请选择已保存的类目模板');for(const t of state.templates)addOption(sel,t.id,t.category+'｜'+t.filename+(t.isRemote?'（GitHub 内置）':''));if(state.templates.some(t=>t.id===prior))sel.value=prior}
 function renderTemplateTable(){
  const host=$('savedTemplateTable');host.innerHTML='';
  if(!state.templates.length){host.textContent='暂无已保存模板。请在这里添加对应类目的空白 Excel 模板。';return}
  const table=document.createElement('table');table.className='data-table';
  table.innerHTML='<thead><tr><th>类目名称</th><th>模板文件</th><th>大小</th><th>更新时间</th><th>操作</th></tr></thead><tbody></tbody>';
  const body=table.querySelector('tbody');
- for(const t of state.templates){
+ for(const t of localTemplates){
   const tr=document.createElement('tr');
   [t.category,t.filename,bytesLabel(t.size),dateLabel(t.updatedAt||t.createdAt)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});
-  const td=document.createElement('td'),del=document.createElement('button');del.textContent='删除模板';del.className='danger';
-  del.addEventListener('click',async()=>{if(!confirm('确定删除类目模板 '+t.category+'？'))return;await remove('templates',t.id);if(state.templateRecord?.id===t.id){state.template=null;state.templateRecord=null}await refreshAll();setStatus('libraryStatus','模板已删除。');setStatus('templateLibraryStatus','模板已删除。')});
-  td.appendChild(del);tr.appendChild(td);body.appendChild(tr);
+  const td=document.createElement('td');
+  if(t.isRemote){td.textContent='GitHub 内置模板';}
+  else{
+   const del=document.createElement('button');del.textContent='删除模板';del.className='danger';
+   del.addEventListener('click',async()=>{if(!confirm('确定删除类目模板 '+t.category+'？'))return;await remove('templates',t.id);if(state.templateRecord?.id===t.id){state.template=null;state.templateRecord=null}await refreshAll();setStatus('libraryStatus','模板已删除。');setStatus('templateLibraryStatus','模板已删除。')});
+   td.appendChild(del);
+  }
+  tr.appendChild(td);body.appendChild(tr);
  }
  host.appendChild(table);
 }
@@ -311,7 +338,7 @@ async function uploadTemplate(){
  if(!/\.(xlsx|xlsm)$/i.test(file.name)){setStatus('templateLibraryStatus','只支持 .xlsx 或 .xlsm 模板。','error');return}
  try{
   await VariationEngine.inspect(await file.arrayBuffer(),file.name);
-  const old=state.templates.find(t=>t.category.toLowerCase()===category.toLowerCase());
+  const old=state.templates.find(t=>!t.isRemote&&t.category.toLowerCase()===category.toLowerCase());
   if(old&&!confirm('已存在「'+category+'」模板：'+old.filename+'。是否用新文件替换？'))return;
   const record={id:old?old.id:uid(),category,filename:file.name,blob:new Blob([await file.arrayBuffer()],{type:file.type||'application/octet-stream'}),size:file.size,createdAt:old?old.createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};
   await put('templates',record);await refreshAll();
@@ -400,7 +427,8 @@ async function exportBackup(){
   awdAvailable:Number(p.awdAvailable)||0,
   awdShippedInTransit:Number(p.awdShippedInTransit)||0
  }));
- const zip=new JSZip(),manifest={schemaVersion:5,exportedAt:new Date().toISOString(),products:state.products.map(p=>({...p,children:p.children.map(normalizeChildRecord)})),clearanceProducts,templates:[]};
+ const localTemplates=state.templates.filter(t=>!t.isRemote);
+ const zip=new JSZip(),manifest={schemaVersion:6,exportedAt:new Date().toISOString(),products:state.products.map(p=>({...p,children:p.children.map(normalizeChildRecord)})),clearanceProducts,templates:[]};
  for(const t of state.templates){
   const path='templates/'+t.id+'_'+String(t.filename||'template.xlsx').replace(/[\\/:*?"<>|]/g,'_');
   zip.file(path,t.blob);
@@ -416,7 +444,7 @@ async function exportBackup(){
  zip.file('manifest.json',JSON.stringify(manifest,null,2));
  const blob=await zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}});
  setDownload(blob,'Amazon_Ops_Toolkit_Full_Backup_'+new Date().toISOString().slice(0,10)+'.zip');
- setStatus('backupStatus','完整备份已下载：'+state.products.length+' 个 Listing 父 ASIN 商品组、'+clearanceProducts.length+' 个清货计费子 ASIN、'+state.templates.length+' 个类目模板。');
+ setStatus('backupStatus','完整备份已下载：'+state.products.length+' 个 Listing 父 ASIN 商品组、'+clearanceProducts.length+' 个清货计费子 ASIN、'+localTemplates.length+' 个本地自定义模板（GitHub 内置模板由仓库统一维护）。');
 }
 function replaceAllLibrary(products,templates,clearanceProducts){
  return new Promise((resolve,reject)=>{
@@ -534,7 +562,8 @@ function start(){
   }
   if(state.products.length){$('listingProductSelect').value='';state.product=null}
   setStatus('listingTemplateStatus','请选择已保存的类目模板。');
-  setStatus('templateLibraryStatus',state.templates.length?'已加载 '+state.templates.length+' 个类目模板。':'尚未保存模板。');
+  const remoteCount=state.templates.filter(t=>t.isRemote).length,localCount=state.templates.length-remoteCount;
+   setStatus('templateLibraryStatus',state.templates.length?'已加载 '+remoteCount+' 个 GitHub 内置模板和 '+localCount+' 个本地自定义模板。':(state.remoteTemplateError||'尚未保存模板。'));
  }).catch(err=>setStatus('listingTemplateStatus','本地资料库无法启动：'+err.message,'error'));
 }
 document.addEventListener('DOMContentLoaded',start);
