@@ -52,9 +52,9 @@ function isExampleProductRow(cols,fields){
  const sku=String(cols[fields.sku]||'').trim();
  const title=String(cols[fields.item_name]||'').trim();
  return /^ABC123$/i.test(sku) ||
-  /^(sample|example|test)(?:[-_\\s]|$)/i.test(sku) ||
+  /^(sample|example|test)(?:[-_\s]|$)/i.test(sku) ||
   isExampleCopy(title) ||
-  /^(sample|example product|lorem ipsum)\\b/i.test(title);
+  /^(sample|example product|lorem ipsum)\b/i.test(title);
 }
 function productRows(rr,headerRow,fields){
  return [...rr.entries()]
