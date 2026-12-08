@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "version": "2026-12-08.1",
+  "marketplace": "US",
+  "templates": [
+    {
+      "id": "pet-bed-mat",
+      "category": "PET_BED_MAT",
+      "productType": "PET_BED_MAT",
+      "filename": "PET_BED_MAT.xlsm",
+      "path": "PET_BED_MAT.xlsm",
+      "sourceFilename": "PET_BED_MAT(1).xlsm",
+      "sha256": "eb1ff9c7bd8410a83f6098e8e3bf55e1ad191af89df1ad61a2ece84117f13b0a",
+      "size": 1171779,
+      "sheets": 10
+    },
+    {
+      "id": "animal-shelter",
+      "category": "ANIMAL_SHELTER",
+      "productType": "ANIMAL_SHELTER",
+      "filename": "ANIMAL_SHELTER.xlsm",
+      "path": "ANIMAL_SHELTER.xlsm",
+      "sourceFilename": "ANIMAL_SHELTER(2).xlsm",
+      "sha256": "44df5ebc6f41567266e796bb747909d5bae44f2caa345a0668b7ee0948568757",
+      "size": 1163226,
+      "sheets": 10
+    }
+  ]
+}
