@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>模板管理中心｜亚马逊运营工作台</title>
+<link rel="stylesheet" href="./workspace-shell.css?v=template-center-20261208-1">
+<style>
+*{box-sizing:border-box}body{font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif}
+.shell{max-width:1180px}.hero{margin-bottom:22px}
+.panel{background:#fff;border:1px solid #e2e9f0;border-radius:16px;padding:22px;box-shadow:0 4px 18px rgba(30,55,80,.04);min-width:0}
+.panel h2{font-size:17px;margin:0;color:#263d52}.panel p{font-size:12px;color:#78899a;line-height:1.8;margin:8px 0 0}
+.layout{display:grid;grid-template-columns:minmax(300px,.88fr) minmax(420px,1.12fr);gap:18px;align-items:start}
+.field{margin-top:16px}label{display:block;font-size:12px;font-weight:750;color:#465b6f;margin-bottom:7px}
+input,select{width:100%;border:1px solid #d4dee8;border-radius:9px;padding:11px 12px;background:#fff;color:#26394c;font:inherit;font-size:13px}
+input:focus,select:focus{outline:0;border-color:#6b9b7c;box-shadow:0 0 0 3px rgba(75,135,94,.12)}
+input[type=file]{padding:13px;background:#f9fbfc}
+button{border:1px solid #d4dee8;border-radius:9px;background:#fff;color:#40566b;padding:10px 14px;font-weight:750;font-size:12px;cursor:pointer}
+button:hover{background:#f4f7f9}button.primary{background:#28764f;border-color:#28764f;color:#fff}button.primary:hover{background:#216541}
+button.danger{color:#a5444b;border-color:#efd4d6}.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}
+.auth-panel{margin-bottom:18px}.auth-grid{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;align-items:end;margin-top:15px}
+.checkbox-line{display:flex;align-items:center;gap:8px;font-size:12px;color:#687a8c;margin-top:10px}.checkbox-line input{width:auto}
+.notice{border:1px solid #d8e8de;background:#f1f8f3;color:#326749;padding:11px 13px;border-radius:10px;font-size:12px;line-height:1.75;margin-top:13px}
+.notice.warn{background:#fff8ed;border-color:#f0dfbd;color:#815c20}.notice.error{background:#fff1f2;border-color:#f0d1d4;color:#9b3944}.notice.info{background:#f2f6fb;border-color:#dce6f1;color:#48627b}
+.help{font-size:11px;color:#8593a1;line-height:1.7;margin-top:6px}details{margin-top:13px;border-top:1px solid #edf1f5;padding-top:12px}
+summary{font-size:12px;font-weight:750;color:#52687b;cursor:pointer}.steps{font-size:12px;color:#63778a;line-height:1.9;margin:10px 0 0;padding-left:18px}.steps a{color:#2d6e9f}
+.list-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}.count{font-size:12px;color:#738496}
+.template-list{display:grid;gap:10px}.template-item{border:1px solid #e5ebf0;border-radius:12px;padding:13px 14px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center}
+.template-title{font-size:13px;font-weight:800;color:#30475c;overflow-wrap:anywhere}.template-meta{font-size:11px;color:#8291a0;margin-top:5px;line-height:1.7}
+.template-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}.empty{border:1px dashed #d7e0e8;border-radius:12px;padding:28px;text-align:center;color:#8291a0;font-size:12px}
+.footer{margin-top:22px;font-size:11px;color:#8a98a5;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+@media(max-width:850px){.layout{grid-template-columns:1fr}.auth-grid{grid-template-columns:1fr}.template-item{grid-template-columns:1fr}.template-actions{justify-content:flex-start}}
+</style>
+</head>
+<body>
+<main class="shell">
+<header class="workspace-header">
+<a class="workspace-brand" href="./index.html" aria-label="亚马逊运营工作台首页"><span class="workspace-logo" aria-hidden="true">O</span><span><span class="workspace-name">亚马逊运营工作台</span><span class="workspace-sub">Amazon Operations Workspace</span></span></a>
+<nav class="workspace-nav" aria-label="工具模块">
+<a href="./index.html">首页</a><a href="./tools.html">运营工具中心</a><a href="./skills.html">AI Skills</a><a href="./variation-guide.html">知识库</a><a href="./listing.html?view=library">商品库</a><a href="./template-center.html" class="active" aria-current="page">模板中心</a><a href="./data-connections.html">数据连接</a>
+</nav></header>
+<section class="hero workspace-intro"><div class="eyebrow">CLOUD TEMPLATE LIBRARY</div><h1>模板管理中心</h1><p>把亚马逊类目模板保存到 GitHub 云端。上传一次，合并变体和 Listing 修改自动共用；换电脑打开工作台也能直接使用。</p></section>
+<section class="panel auth-panel">
+<h2>GitHub 云端写入权限</h2><p>所有设备都可以读取云端模板。只有上传、替换或删除模板时，才需要连接一次 GitHub 写入权限。</p>
+<div class="auth-grid"><div><label for="githubToken">Fine-grained Personal Access Token</label><input id="githubToken" type="password" autocomplete="off" placeholder="粘贴 GitHub Token，仅用于写入模板库"><div class="help">Token 只会发送到 api.github.com，不会写入模板文件或提交到仓库。</div></div><div class="row"><button id="connectGitHub" class="primary">验证并连接</button><button id="disconnectGitHub">断开</button></div></div>
+<label class="checkbox-line"><input id="rememberToken" type="checkbox">在此浏览器记住授权（仅影响当前电脑；不勾选则仅本次浏览器会话有效）</label>
+<div id="authStatus" class="notice info">未连接 GitHub。你仍然可以查看和使用已保存的云端模板。</div>
+<details><summary>第一次使用：如何创建最小权限 Token？</summary>
+<ol class="steps"><li>打开 <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">GitHub Fine-grained Token 创建页面</a>。</li><li>Token 名称填写 <b>Amazon Template Center</b>，设置一个有效期。</li><li>Resource owner 选择 <b>Dora-lou</b>；Repository access 选择 <b>Only select repositories</b>，只勾选 <b>amazon-variation-merge-tool</b>。</li><li>Repository permissions 里只给 <b>Contents: Read and write</b>；其他权限保持 No access。</li><li>生成 Token，复制到上面的输入框，点击「验证并连接」。</li></ol>
+<div class="help">Token 只用于向这个公开仓库写入类目模板。你可以随时在 GitHub Settings → Developer settings → Fine-grained tokens 中撤销。</div>
+</details></section>
+<div class="layout">
+<section class="panel"><h2>上传类目模板</h2><p>支持 Amazon 原始 .xlsx / .xlsm 模板。程序会保留工作簿原始字节、隐藏工作表和宏内容，不会重新制作或简化 Excel。</p>
+<div class="field"><label for="templateFile">选择模板文件</label><input id="templateFile" type="file" accept=".xlsx,.xlsm"><div id="fileInfo" class="help">尚未选择文件。建议直接上传从亚马逊后台下载的原始类目模板。</div></div>
+<div class="field"><label for="productType">Amazon Product Type（必填）</label><input id="productType" type="text" placeholder="例如 PET_BED_MAT"><div class="help">如果模板能自动识别，会自动填入；否则请按亚马逊模板中的 Product Type 填写。</div></div>
+<div class="field"><label for="category">工作台显示名称（必填）</label><input id="category" type="text" placeholder="例如 宠物加热垫"></div>
+<div class="field"><label for="marketplace">站点</label><select id="marketplace"><option value="US" selected>美国站（US）</option><option value="CA">加拿大站（CA）</option><option value="UK">英国站（UK）</option><option value="DE">德国站（DE）</option><option value="Other">其他</option></select></div>
+<div class="field"><label for="notes">备注（选填）</label><input id="notes" type="text" placeholder="例如：2026 年 12 月下载的新版模板"></div>
+<div class="row" style="margin-top:18px"><button id="uploadTemplate" class="primary">上传并保存到云端</button><button id="clearForm">清空</button></div>
+<div id="uploadStatus" class="notice info">选择模板并连接 GitHub 后，即可保存到云端模板库。</div></section>
+<section class="panel"><div class="list-head"><div><h2>云端模板库</h2><div id="libraryCount" class="count">正在读取 GitHub 模板库…</div></div><div class="row"><button id="refreshLibrary">刷新列表</button><a href="https://github.com/Dora-lou/amazon-variation-merge-tool/commits/main/templates/amazon-template-library.zip" target="_blank" rel="noopener" style="font-size:11px;color:#527493">查看版本记录 ↗</a></div></div>
+<div id="templateList" class="template-list"><div class="empty">正在读取云端模板…</div></div><div id="libraryStatus" class="notice info">模板库内容会自动同步到「合并变体」和「Listing 修改」。</div></section>
+</div>
+<footer class="footer"><span>亚马逊运营工作台 · 模板管理中心</span><span>模板文件存储于 GitHub 仓库；商品经营数据不会上传。</span></footer>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="./engine.js?v=variation-template-guard-20261208-1"></script>
+<script src="./template-center.js?v=template-center-20261208-1"></script>
+</body></html>
