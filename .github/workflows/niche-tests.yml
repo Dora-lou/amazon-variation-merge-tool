@@ -25,6 +25,7 @@ jobs:
           node --check engine.js
           node --check app.js
           node --check variation-engine.test.js
+          node --check template-center.js
       - name: Run Niche engine tests
         run: node niche-engine.test.js
       - name: Run SQR engine tests
