@@ -48,6 +48,29 @@ function isExampleCopy(value){
  if(!s)return false;
  return /this summer, boots by jette|breathable leather lining|adidas blue sneakers|^lorem ipsum|^example product (description|bullet)/i.test(s);
 }
+function isExampleProductRow(cols,fields){
+ const sku=String(cols[fields.sku]||'').trim();
+ const title=String(cols[fields.item_name]||'').trim();
+ return /^ABC123$/i.test(sku) ||
+  /^(sample|example|test)(?:[-_\\s]|$)/i.test(sku) ||
+  isExampleCopy(title) ||
+  /^(sample|example product|lorem ipsum)\\b/i.test(title);
+}
+function productRows(rr,headerRow,fields){
+ return [...rr.entries()]
+  .filter(([row,cols])=>row>headerRow&&String(cols[fields.sku]||'').trim()&&!isExampleProductRow(cols,fields))
+  .sort((a,b)=>a[0]-b[0]);
+}
+function detectDataStart(rr,headerRow,fields){
+ let dataStart=headerRow+2;
+ for(let i=headerRow+1;i<headerRow+5;i++){
+  if(Object.values(rr.get(i)||{}).join(' ').toLowerCase().includes('prefilled attributes')){dataStart=i+1;break}
+ }
+ const actualRows=productRows(rr,headerRow,fields)
+  .filter(([,cols])=>['parent','child'].includes(String(cols[fields.parentage]||'').trim().toLowerCase()));
+ if(actualRows.length&&actualRows[0][0]<dataStart)dataStart=actualRows[0][0];
+ return dataStart;
+}
 function findField(ids,[ex,pr]){if(ex){for(const [k,v] of Object.entries(ids))if(v===ex)return Number(k)}
  if(pr){for(const [k,v] of Object.entries(ids))if(v.startsWith(pr))return Number(k)}return null}
 function inferCol(headers,token){for(const prefix of aliases[token]||[token.toLowerCase()]){
@@ -75,14 +98,14 @@ async function inspect(buffer,filename){
  const fields=Object.fromEntries(Object.entries(rules).map(([key,rule])=>[key,findField(headers,rule)]));
  const missing=['sku','product_type','action','parentage','parent_sku','theme'].filter(k=>!fields[k]);
  if(missing.length)fail('模板缺少必要字段：'+missing.join(', '));
- let dataStart=headerRow+3;
- for(let i=headerRow+1;i<headerRow+5;i++)if(Object.values(rr.get(i)||{}).join(' ').toLowerCase().includes('prefilled attributes')){dataStart=i+1;break}
- // Amazon templates may contain an example product row between the technical headers and the real data area.
- // Record those rows so they can be removed from the generated upload file without touching header/instruction rows.
+ // The first product row normally starts two rows after the technical header.
+ // Some category templates include a "Prefilled Attributes" marker; detect it, but never
+ // treat every populated row before that marker as disposable sample data.
+ const dataStart=detectDataStart(rr,headerRow,fields);
  const templateExampleRows=[...rr.entries()]
-  .filter(([row,cols])=>row>headerRow&&row<dataStart&&String(cols[fields.sku]||'').trim())
+  .filter(([row,cols])=>row>headerRow&&isExampleProductRow(cols,fields))
   .map(([row])=>row);
- const dataRows=[...rr.entries()].filter(([row,cols])=>row>=dataStart&&(cols[fields.sku]||'').trim()).sort((a,b)=>a[0]-b[0]).map(x=>x[1]);
+ const dataRows=productRows(rr,headerRow,fields).map(([,cols])=>cols);
  const parents=dataRows.filter(row=>(row[fields.parentage]||'').toLowerCase()==='parent');
  const parent=parents[0]||{},children=dataRows.filter(row=>(row[fields.parentage]||'').toLowerCase()==='child');
  let themes=[],dropdown_options={},templateProductType='';
@@ -145,7 +168,7 @@ async function inspect(buffer,filename){
  basic,dropdown_options,product_type:resolvedProductType,bullets,
  sample_children:sampleChildren,has_sample_parent:Object.keys(parent).length>0,has_sample_child:children.length>0,
  schema_field_indices:fields,default_theme_cols:Object.fromEntries(theme.split('/').map(t=>[t,inferCol(headers,t)]))};
- return {zip,sheetPath,sheet,headers,labels,fields,rr,shared,dataStart,templateExampleRows,parent,child:children[0]||{},meta,filename};
+ return {zip,sheetPath,sheet,headers,labels,fields,rr,shared,headerRow,dataStart,templateExampleRows,parent,child:children[0]||{},meta,filename};
 }
 function validate(t,cfg){const errors=[],warnings=[],parentSku=String(cfg.parent_sku||'').trim();
  const theme=String(cfg.theme||'').trim(),children=cfg.children||[],mapping=cfg.theme_cols||{};
@@ -221,12 +244,20 @@ async function generate(t,cfg){const report=validate(t,cfg);if(report.errors.len
  setVal(po,'sku',fields,parentSku);setVal(po,'action',fields,'Create or Replace (Full Update)');
  setVal(po,'parentage',fields,'Parent');setVal(po,'theme',fields,theme);
  const sheet=t.sheet;const sd=node(sheet.documentElement,'sheetData');if(!sd)fail('模板没有 sheetData');
- // Remove Amazon's prefilled example product row(s); keep all instruction and header rows intact.
+ // Protect every system/header row, including Amazon's first three system rows.
+ const protectedRows=nodes(sd,'row')
+  .filter(row=>Number(attr(row,'r'))<=t.headerRow)
+  .map(row=>row.cloneNode(true));
+ const allRows=nodes(sd,'row');
  const exampleRows=new Set(t.templateExampleRows||[]);
- for(const row of nodes(sd,'row'))if(exampleRows.has(Number(attr(row,'r'))))sd.removeChild(row);
- const oldRows=nodes(sd,'row').filter(x=>Number(attr(x,'r'))>=t.dataStart);
- const templateParent=oldRows[0]||null,templateChild=oldRows[1]||templateParent;
- for(const r of oldRows)sd.removeChild(r);
+ const exampleNodes=allRows.filter(row=>exampleRows.has(Number(attr(row,'r'))));
+ const oldRows=allRows.filter(row=>Number(attr(row,'r'))>=t.dataStart);
+ // Keep a source row for formatting even when the only source row is Amazon's demo row.
+ const exampleStyleRow=exampleNodes[0]||null;
+ const templateParent=oldRows[0]||exampleStyleRow||null;
+ const templateChild=oldRows[1]||oldRows[0]||exampleStyleRow||templateParent;
+ const rowsToRemove=new Set([...exampleNodes,...oldRows]);
+ for(const row of rowsToRemove)if(row.parentNode===sd)sd.removeChild(row);
  sd.appendChild(makeRow(sheet,templateParent,t.dataStart,po));
  cfg.children.forEach((item,i)=>{const child={...co};
  setVal(child,'sku',fields,String(item.sku).trim());setVal(child,'action',fields,'Edit (Partial Update)');
@@ -238,8 +269,21 @@ async function generate(t,cfg){const report=validate(t,cfg);if(report.errors.len
  const dim=node(sheet.documentElement,'dimension');if(dim){const old=dim.getAttribute('ref')||'';
  const matched=/:([A-Z]+)\d+$/.exec(old),far=matched?matched[1]:colname(Math.max(...Object.keys(t.headers).map(Number)));
  dim.setAttribute('ref','A1:'+far+(t.dataStart+cfg.children.length))}
+ const protectedAfter=nodes(sd,'row').filter(row=>Number(attr(row,'r'))<=t.headerRow);
+ if(protectedRows.length!==protectedAfter.length||protectedRows.some((row,i)=>!row.isEqualNode(protectedAfter[i])))
+  fail('模板系统行或表头发生变化，已停止导出；请重新上传原始亚马逊模板');
+ const generatedValues=values(sheet,t.shared);
+ const generatedRows=[...generatedValues.entries()]
+  .filter(([row,cols])=>row>=t.dataStart&&String(cols[fields.sku]||'').trim())
+  .map(([,cols])=>cols);
+ const generatedParents=generatedRows.filter(row=>String(row[fields.parentage]||'').toLowerCase()==='parent');
+ const generatedChildren=generatedRows.filter(row=>String(row[fields.parentage]||'').toLowerCase()==='child');
+ if(generatedParents.length!==1)fail('导出校验失败：应有 1 条父体记录，实际识别到 '+generatedParents.length+' 条');
+ if(generatedChildren.length!==cfg.children.length)fail('导出校验失败：子体数量不一致，预期 '+cfg.children.length+' 条，实际 '+generatedChildren.length+' 条');
+ if(String(generatedParents[0][fields.sku]||'').trim()!==parentSku)fail('导出校验失败：父体 SKU 不一致');
+ if(generatedChildren.some(row=>String(row[fields.parent_sku]||'').trim()!==parentSku))fail('导出校验失败：存在未指向新父 SKU 的子体');
  t.zip.file(t.sheetPath,new XMLSerializer().serializeToString(sheet));
  const content=await t.zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}});
  return {blob:content,warnings:report.warnings}}
-root.VariationEngine={inspect,validate,generate};
+root.VariationEngine={inspect,validate,generate,__test:{isExampleProductRow,productRows,detectDataStart}};
 })(typeof window!=='undefined'?window:globalThis);
