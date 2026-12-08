@@ -1,6 +1,24 @@
 /* Web UI for Amazon variation family generation (local-only). */
 let meta=null, selectedFile=null, currentTemplate=null, children=[], currentMapping={};
 let libraryDb=null, savedTemplates=[];
+const REMOTE_TEMPLATE_BUNDLE_URL='https://raw.githubusercontent.com/Dora-lou/amazon-variation-merge-tool/main/templates/amazon-template-library.zip?v=20261208-1';
+async function loadRemoteTemplateRecords(){
+ if(typeof JSZip==='undefined')throw new Error('Excel 压缩库未加载，无法读取 GitHub 模板库');
+ const response=await fetch(REMOTE_TEMPLATE_BUNDLE_URL,{cache:'no-store'});
+ if(!response.ok)throw new Error('GitHub 模板包尚未上传或暂时无法访问（HTTP '+response.status+'）');
+ const zip=await JSZip.loadAsync(await response.arrayBuffer()),manifestFile=zip.file('manifest.json');
+ if(!manifestFile)throw new Error('GitHub 模板包缺少 manifest.json');
+ const manifest=JSON.parse(await manifestFile.async('string'));
+ if(!Array.isArray(manifest.templates))throw new Error('GitHub 模板索引格式无效');
+ const records=[];
+ for(const item of manifest.templates){
+  const entry=zip.file(String(item.path||''));
+  if(!entry)throw new Error('GitHub 模板包缺少文件：'+String(item.filename||item.path||''));
+  const blob=await entry.async('blob');
+  records.push({id:'github:'+String(item.id),category:String(item.category||item.productType||''),filename:String(item.filename||item.path),size:blob.size,blob,isRemote:true,updatedAt:manifest.updatedAt||manifest.version||''});
+ }
+ return records;
+}
 const $=(id)=>document.getElementById(id);
 const safe=(v)=>String(v??'').replace(/[&<>"']/g,s=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[s]));
 const setText=(id,v)=>{$(id).textContent=String(v??'')};
@@ -35,20 +53,21 @@ function renderSavedTemplateOptions(){
   .sort((a,b)=>String(a.category||'').localeCompare(String(b.category||''),'zh-CN'));
  select.innerHTML='';
  select.appendChild(optionEl('',items.length?'请选择已保存模板':(savedTemplates.length?'没有匹配的模板':'暂无已保存模板')));
- for(const t of items)select.appendChild(optionEl(t.id,String(t.category||'未命名类目')+'｜'+String(t.filename||'template.xlsx')));
+ for(const t of items)select.appendChild(optionEl(t.id,String(t.category||'未命名类目')+'｜'+String(t.filename||'template.xlsx')+(t.isRemote?'（GitHub 内置）':'')));
  if(items.some(t=>String(t.id)===previous))select.value=previous;
 }
 async function refreshLibraryData(){
+ let local=[],remote=[],localError='',remoteError='';
  try{
   if(!libraryDb)libraryDb=await openLibraryDB();
-  savedTemplates=await readLibraryStore('templates');
-  renderSavedTemplateOptions();
-  if(!savedTemplates.length)notify('savedTemplateStatus','暂无已保存的类目模板。你可以直接上传模板，或先到「Listing 修改与资料库 → 类目模板库」保存常用模板。','warn');
-  else notify('savedTemplateStatus','已读取 '+savedTemplates.length+' 个已保存的类目模板。');
- }catch(err){
-  renderSavedTemplateOptions();
-  notify('savedTemplateStatus','读取本地模板库失败：'+err.message+'。你仍然可以直接上传模板。','warn');
- }
+  local=await readLibraryStore('templates');
+ }catch(err){localError=err.message}
+ try{remote=await loadRemoteTemplateRecords()}catch(err){remoteError=err.message}
+ const localCategories=new Set(local.map(t=>String(t.category||'').trim().toLowerCase()));
+ savedTemplates=[...local,...remote.filter(t=>!localCategories.has(String(t.category||'').trim().toLowerCase()))];
+ renderSavedTemplateOptions();
+ if(savedTemplates.length)notify('savedTemplateStatus','已加载 '+remote.length+' 个 GitHub 内置模板、'+local.length+' 个本地模板。相同类目优先使用本地模板。');
+ else notify('savedTemplateStatus',(remoteError||localError||'暂无可用的类目模板。')+'；你仍然可以手动上传模板。','warn');
 }
 async function activateTemplate(source,name,sourceLabel){
  $('editor').classList.add('hidden');$('metrics').classList.add('hidden');
