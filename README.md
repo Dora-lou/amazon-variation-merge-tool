@@ -29,17 +29,18 @@
 - Listing 商品库、清货计费资料和本地自定义类目模板保存在当前浏览器；换电脑需迁移有权保留的 ZIP 备份。GitHub 内置类目模板由仓库统一维护，工作台联网时自动读取。
 - AI Agent 运行在本机，代码可迁移；新电脑须重新安装本机环境并授权领星和飞书。
 - Agent 服务只监听 `127.0.0.1`，不应开放到公网。配对码不能用于登录领星/飞书。
-- 商品经营数据和任何 Token/Secret 都不应提交至公共 GitHub 仓库；离职后不得继续使用未经授权的公司数据或凭证。
+- 商品经营数据和任何 Token/Secret 都不应提交至公共 GitHub 仓库；模板管理中心的 Fine-grained Token 仅保存在用户当前浏览器，不会写入仓库；离职后不得继续使用未经授权的公司数据或凭证。
 - 只读预览不等于已完成库存口径验收：在途去重、成本缺失等问题须核对，正式表格写入功能尚未开放。
 
 
 ## Amazon 类目模板库
 
-- 内置模板由 `templates/amazon-template-library.zip` 统一维护，索引位于 `templates/manifest.json`。
-- 变体合并和 Listing 修改页面会从 GitHub Raw 加载内置模板；不再要求每个浏览器分别保存这些基础模板。
-- 本地自定义模板仍保存在当前浏览器；如果自定义模板与 GitHub 内置模板类目相同，优先使用本地版本。
-- GitHub 内置模板在工作台中只读；新增或更新内置模板时，替换模板 ZIP 并同步更新 manifest。
-- 当前已登记：`PET_BED_MAT`、`ANIMAL_SHELTER`。
+- 在工作台首页或运营工具中心打开「模板管理中心」，上传 `.xlsx` / `.xlsm` 原始模板并填写 Product Type 与显示名称。
+- 模板管理中心把原始工作簿放入 `templates/amazon-template-library.zip`，并同步更新 `templates/manifest.json`；保留隐藏工作表和原始文件内容。
+- 变体合并和 Listing 修改页面从 GitHub Raw 读取同一份云端模板库；上传一次后，其他电脑联网打开工作台即可使用。
+- 查看和使用云端模板无需授权；上传、替换和删除需要 Fine-grained Personal Access Token，仅对 `amazon-variation-merge-tool` 仓库开放 `Contents: Read and write`。
+- Token 可选择保存在当前浏览器；不会上传到 GitHub 仓库。换电脑使用模板无需 Token，若要在新电脑管理模板，则在该电脑连接一次 GitHub。
+- GitHub commit 历史保留模板更新记录；同一 Product Type 上传新模板时会提示确认替换。
 
 ## Niche 数据提取
 
