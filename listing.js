@@ -260,7 +260,7 @@ function renderTemplateTable(){
  const table=document.createElement('table');table.className='data-table';
  table.innerHTML='<thead><tr><th>类目名称</th><th>模板文件</th><th>大小</th><th>更新时间</th><th>操作</th></tr></thead><tbody></tbody>';
  const body=table.querySelector('tbody');
- for(const t of localTemplates){
+ for(const t of state.templates){
   const tr=document.createElement('tr');
   [t.category,t.filename,bytesLabel(t.size),dateLabel(t.updatedAt||t.createdAt)].forEach(v=>{const td=document.createElement('td');td.textContent=v;tr.appendChild(td)});
   const td=document.createElement('td');
@@ -429,7 +429,7 @@ async function exportBackup(){
  }));
  const localTemplates=state.templates.filter(t=>!t.isRemote);
  const zip=new JSZip(),manifest={schemaVersion:6,exportedAt:new Date().toISOString(),products:state.products.map(p=>({...p,children:p.children.map(normalizeChildRecord)})),clearanceProducts,templates:[]};
- for(const t of state.templates){
+ for(const t of localTemplates){
   const path='templates/'+t.id+'_'+String(t.filename||'template.xlsx').replace(/[\\/:*?"<>|]/g,'_');
   zip.file(path,t.blob);
   manifest.templates.push({id:t.id,category:t.category,filename:t.filename,size:t.size,createdAt:t.createdAt,updatedAt:t.updatedAt,path});
