@@ -24,6 +24,7 @@ jobs:
           node --check niche-engine.js
           node --check niche-ui.js
           node --check clearance.js
+          node --check template-center.js
           node niche-engine.test.js
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
