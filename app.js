@@ -59,7 +59,7 @@ async function activateTemplate(source,name,sourceLabel){
   if(typeof JSZip==='undefined')throw new Error('Excel 文件处理库未加载成功，请刷新网页重试');
   currentTemplate=await VariationEngine.inspect(await source.arrayBuffer(),name);meta=currentTemplate.meta;initEditor();
   $('editor').classList.remove('hidden');
-  $('metrics').innerHTML='<div class="pill"><strong>'+meta.header_count+'</strong>列字段</div><div class="pill"><strong>'+meta.theme_options.length+'</strong>种变体主题</div><div class="pill"><strong>'+meta.sample_children_count+'</strong>个样例子体</div>';
+  $('metrics').innerHTML='<div class="pill"><strong>'+meta.header_count+'</strong>列字段</div><div class="pill"><strong>'+meta.theme_options.length+'</strong>种变体主题</div><div class="pill"><strong>'+(meta.has_sample_parent?'1':'0')+'</strong>条已识别父体行</div><div class="pill"><strong>'+meta.sample_children_count+'</strong>条已识别子体行</div>';
   $('metrics').classList.remove('hidden');
   notify('loadStatus',sourceLabel+'已识别。请检查标题、SKU、变体属性和其他必填字段。');
   notify('savedTemplateStatus','当前使用：'+sourceLabel+'｜'+name);
