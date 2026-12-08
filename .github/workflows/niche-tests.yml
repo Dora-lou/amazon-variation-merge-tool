@@ -1,4 +1,4 @@
-name: Niche and SQR data tests
+name: Niche, SQR and variation template tests
 on:
   push:
     branches: [main]
@@ -22,7 +22,12 @@ jobs:
           node --check sqr-engine.js
           node --check sqr-ui.js
           node --check sqr-engine.test.js
+          node --check engine.js
+          node --check app.js
+          node --check variation-engine.test.js
       - name: Run Niche engine tests
         run: node niche-engine.test.js
       - name: Run SQR engine tests
         run: node sqr-engine.test.js
+      - name: Run variation template regression tests
+        run: node variation-engine.test.js
