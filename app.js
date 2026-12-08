@@ -4,7 +4,7 @@ let libraryDb=null, savedTemplates=[];
 const REMOTE_TEMPLATE_BUNDLE_URL='https://raw.githubusercontent.com/Dora-lou/amazon-variation-merge-tool/main/templates/amazon-template-library.zip?v=20261208-1';
 async function loadRemoteTemplateRecords(){
  if(typeof JSZip==='undefined')throw new Error('Excel 压缩库未加载，无法读取 GitHub 模板库');
- const response=await fetch(REMOTE_TEMPLATE_BUNDLE_URL,{cache:'no-store'});
+ const response=await fetch(REMOTE_TEMPLATE_BUNDLE_URL+(REMOTE_TEMPLATE_BUNDLE_URL.includes('?')?'&':'?')+'t='+Date.now(),{cache:'no-store'});
  if(!response.ok)throw new Error('GitHub 模板包尚未上传或暂时无法访问（HTTP '+response.status+'）');
  const zip=await JSZip.loadAsync(await response.arrayBuffer()),manifestFile=zip.file('manifest.json');
  if(!manifestFile)throw new Error('GitHub 模板包缺少 manifest.json');
