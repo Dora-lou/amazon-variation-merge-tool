@@ -50,7 +50,7 @@ summary{font-size:12px;font-weight:750;color:#52687b;cursor:pointer}.steps{font-
 <div class="help">Token 只用于向这个公开仓库写入类目模板。你可以随时在 GitHub Settings → Developer settings → Fine-grained tokens 中撤销。</div>
 </details></section>
 <div class="layout">
-<section class="panel"><h2>上传类目模板</h2><p>支持 Amazon 原始 .xlsx / .xlsm 模板。程序会保留工作簿原始字节、隐藏工作表和宏内容，不会重新制作或简化 Excel。</p>
+<section class="panel"><h2>上传类目模板</h2><p>支持 Amazon 原始 .xlsx / .xlsm 模板。程序会保留工作簿原始字节、隐藏工作表和宏内容，不会重新制作或简化 Excel。</p><div class="notice warn">隐私提醒：当前 GitHub 仓库是公开仓库，上传的模板文件任何人都可以访问。只上传空白类目模板，不要上传包含店铺 SKU、订单、买家资料或其他公司机密的文件。</div>
 <div class="field"><label for="templateFile">选择模板文件</label><input id="templateFile" type="file" accept=".xlsx,.xlsm"><div id="fileInfo" class="help">尚未选择文件。建议直接上传从亚马逊后台下载的原始类目模板。</div></div>
 <div class="field"><label for="productType">Amazon Product Type（必填）</label><input id="productType" type="text" placeholder="例如 PET_BED_MAT"><div class="help">如果模板能自动识别，会自动填入；否则请按亚马逊模板中的 Product Type 填写。</div></div>
 <div class="field"><label for="category">工作台显示名称（必填）</label><input id="category" type="text" placeholder="例如 宠物加热垫"></div>
