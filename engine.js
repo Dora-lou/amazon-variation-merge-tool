@@ -56,9 +56,10 @@ function isExampleProductRow(cols,fields){
   isExampleCopy(title) ||
   /^(sample|example product|lorem ipsum)\b/i.test(title);
 }
-function productRows(rr,headerRow,fields){
+function isDataRow(row,dataStart){return Number(row)>=Number(dataStart)}
+function productRows(rr,headerRow,fields,startRow=headerRow+1){
  return [...rr.entries()]
-  .filter(([row,cols])=>row>headerRow&&String(cols[fields.sku]||'').trim()&&!isExampleProductRow(cols,fields))
+  .filter(([row,cols])=>row>headerRow&&isDataRow(row,startRow)&&String(cols[fields.sku]||'').trim()&&!isExampleProductRow(cols,fields))
   .sort((a,b)=>a[0]-b[0]);
 }
 function detectDataStart(rr,headerRow,fields){
@@ -66,9 +67,9 @@ function detectDataStart(rr,headerRow,fields){
  for(let i=headerRow+1;i<headerRow+5;i++){
   if(Object.values(rr.get(i)||{}).join(' ').toLowerCase().includes('prefilled attributes')){dataStart=i+1;break}
  }
- const actualRows=productRows(rr,headerRow,fields)
-  .filter(([,cols])=>['parent','child'].includes(String(cols[fields.parentage]||'').trim().toLowerCase()));
- if(actualRows.length&&actualRows[0][0]<dataStart)dataStart=actualRows[0][0];
+ // Do not move the data start upward just because the example row contains
+ // a realistic-looking SKU and Parent/Child value. The row before dataStart
+ // belongs to the original template and must remain untouched.
  return dataStart;
 }
 function findField(ids,[ex,pr]){if(ex){for(const [k,v] of Object.entries(ids))if(v===ex)return Number(k)}
@@ -105,7 +106,7 @@ async function inspect(buffer,filename){
  const templateExampleRows=[...rr.entries()]
   .filter(([row,cols])=>row>headerRow&&isExampleProductRow(cols,fields))
   .map(([row])=>row);
- const dataRows=productRows(rr,headerRow,fields).map(([,cols])=>cols);
+ const dataRows=productRows(rr,headerRow,fields,dataStart).map(([,cols])=>cols);
  const parents=dataRows.filter(row=>(row[fields.parentage]||'').toLowerCase()==='parent');
  const parent=parents[0]||{},children=dataRows.filter(row=>(row[fields.parentage]||'').toLowerCase()==='child');
  let themes=[],dropdown_options={},templateProductType='';
@@ -251,12 +252,14 @@ async function generate(t,cfg){const report=validate(t,cfg);if(report.errors.len
  const allRows=nodes(sd,'row');
  const exampleRows=new Set(t.templateExampleRows||[]);
  const exampleNodes=allRows.filter(row=>exampleRows.has(Number(attr(row,'r'))));
- const oldRows=allRows.filter(row=>Number(attr(row,'r'))>=t.dataStart);
+ const oldRows=allRows.filter(row=>isDataRow(attr(row,'r'),t.dataStart));
  // Keep a source row for formatting even when the only source row is Amazon's demo row.
  const exampleStyleRow=exampleNodes[0]||null;
  const templateParent=oldRows[0]||exampleStyleRow||null;
  const templateChild=oldRows[1]||oldRows[0]||exampleStyleRow||templateParent;
- const rowsToRemove=new Set([...exampleNodes,...oldRows]);
+ // Preserve all original template/example rows above the actual data start.
+ // Only replace rows from dataStart onward.
+ const rowsToRemove=new Set(oldRows);
  for(const row of rowsToRemove)if(row.parentNode===sd)sd.removeChild(row);
  sd.appendChild(makeRow(sheet,templateParent,t.dataStart,po));
  cfg.children.forEach((item,i)=>{const child={...co};
@@ -285,5 +288,5 @@ async function generate(t,cfg){const report=validate(t,cfg);if(report.errors.len
  t.zip.file(t.sheetPath,new XMLSerializer().serializeToString(sheet));
  const content=await t.zip.generateAsync({type:'blob',compression:'DEFLATE',compressionOptions:{level:5}});
  return {blob:content,warnings:report.warnings}}
-root.VariationEngine={inspect,validate,generate,__test:{isExampleProductRow,productRows,detectDataStart}};
+root.VariationEngine={inspect,validate,generate,__test:{isExampleProductRow,isDataRow,productRows,detectDataStart}};
 })(typeof window!=='undefined'?window:globalThis);

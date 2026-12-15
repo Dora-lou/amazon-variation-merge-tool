@@ -47,6 +47,44 @@ assert.equal(
   6
 );
 
+// Regression: some Amazon templates use a realistic-looking SKU in row 6
+// for their example parent. It is still a template example, not live data.
+const realisticSampleRow = {
+  1: 'JK-HEATING-PAD-SKY-PARENT',
+  4: 'Parent',
+  7: 'Pet Heating Pad for Cats',
+  9: 'Rest-Eazzzy'
+};
+const actualParentRow = {
+  1: 'JK-heating-pad-new-parent',
+  4: 'Parent',
+  7: 'Pet Heating Pad for Cats',
+  9: 'Rest-Eazzzy'
+};
+const actualChildRow = {
+  1: 'JK-heating-pad-gray-S',
+  4: 'Child',
+  7: 'Pet Heating Pad for Cats',
+  9: 'Rest-Eazzzy'
+};
+const realisticSampleRows = new Map([
+  [6, realisticSampleRow],
+  [7, actualParentRow],
+  [8, actualChildRow]
+]);
+assert.equal(helpers.isExampleProductRow(realisticSampleRow, fields), false);
+assert.equal(helpers.detectDataStart(realisticSampleRows, 5, fields), 7);
+assert.equal(helpers.isDataRow(6, 7), false);
+assert.equal(helpers.isDataRow(7, 7), true);
+assert.deepEqual(
+  helpers.productRows(realisticSampleRows, 5, fields, 7).map(([row]) => row),
+  [7, 8]
+);
+assert.equal(
+  helpers.productRows(realisticSampleRows, 5, fields, 7).filter(([, row]) => row[fields.parentage] === 'Parent').length,
+  1
+);
+
 const markerRows = new Map([
   [6, {}],
   [7, { ...sampleRow, 20: 'Prefilled Attributes' }],
