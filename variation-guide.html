@@ -98,7 +98,6 @@ nav[aria-label="工具模块"] a:focus-visible,nav[aria-label="工具导航"] a:
 <div class="categories" role="tablist" aria-label="选择知识分类" id="categoryTabs">
   <button type="button" class="category active" data-group="variation" role="tab" aria-selected="true"><span class="category-icon">↔</span><span><span class="category-title">变体操作</span><span class="category-description">合并变体 / 拆分变体 · 4 种情况</span></span></button>
   <button type="button" class="category" data-group="fba" role="tab" aria-selected="false"><span class="category-icon">F</span><span><span class="category-title">FBA 发货</span><span class="category-description">建货件、运输、标签与领星同步 · 5 个部分</span></span></button>
-  <button type="button" class="category" data-group="listing" role="tab" aria-selected="false"><span class="category-icon">L</span><span><span class="category-title">Listing 与内容权限</span><span class="category-description">跨站点图片更新 / A+ 编辑权</span></span></button>
 </div>
 <div class="columns">
   <aside class="menu">
@@ -162,13 +161,7 @@ zh:"主题：请求将子 ASIN 从当前变体家族移除\n\n父 ASIN：[填写
 ["取消变体系列分组","选择「取消变体系列分组」，按页面提示完成。"]],
 warning:"这是取消整个系列的分组，不是删除商品信息。完成后检查子商品信息是否保留；如果后台没有该选项，可联系客服。"}
 
-,
-{id:"listing-cross-market-image",group:"listing",label:"通过日本站更新美国站图片（实测）",method:"跨站点操作经验",summary:"当美国站原 ASIN 的图片更新受内容贡献权限影响时，可尝试通过日本站对同一 ASIN 提交图片更新。此方法目前仅验证了图片更新结果，不代表 A+ 编辑权会同步转移。",steps:[
-["在日本站创建/翻新链接","在亚马逊日本站创建或翻新对应商品链接。"],
-["保持 ASIN 与美国站一致","确认日本站操作所对应的 ASIN 与美国站目标 ASIN 完全一致。"],
-["从日本站提交图片更新","通过日本站的商品图片编辑入口提交需要更新的图片。"],
-["检查美国站前台图片","回到美国站检查图片是否已更新，并记录更新时间及前后台状态。"]
-],warning:"用户实测：美国站图片可以通过该方式更新；A+ 编辑权仍在日本站，并未随图片更新转移。图片长期同步稳定性、A+ 是否跨站同步尚未验证。此方法是实操经验，不应据此认定亚马逊官方保证跨站同步；操作前需确认 ASIN、品牌和商品信息一致。"}
+
 ,{id:"fba-product",group:"fba",label:"选择产品与装箱模板",method:"FBA 发货 SOP",summary:"先选择要发货的产品，再根据是否首次发货决定创建或复用装箱模板。",steps:[
 ["选择产品","选择需要发货的产品，然后点击「发货/补货」。"],
 ["首次发货时创建模板","新品首次发货需要创建新的装箱模板，模板名称填写 SKU。"],
