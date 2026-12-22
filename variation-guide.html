@@ -196,7 +196,7 @@ warning:"这是取消整个系列的分组，不是删除商品信息。完成�
 const $=id=>document.getElementById(id);
 let current=entries[0];
 let activeGroup="merge";
-const names={variation:"变体操作",fba:"FBA 发货",listing:"Listing 与内容权限"};
+const names={variation:"变体操作",fba:"FBA 发货"};
 function setGroup(group){
  if(!names[group])return;
  activeGroup=group;
